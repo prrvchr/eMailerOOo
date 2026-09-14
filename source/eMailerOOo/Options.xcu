@@ -34,51 +34,235 @@
   <prop oor:name="ConnectTimeout" oor:op="fuse">
     <value>15</value>
   </prop>
+  <prop oor:name="RunDelay" oor:op="fuse">
+    <value>1</value>
+  </prop>
+  <prop oor:name="ErrorMode" oor:op="fuse">
+    <value>2</value>
+  </prop>
   <prop oor:name="IspDBUrl" oor:op="fuse">
     <value>https://autoconfig.thunderbird.net/v1.1/</value>
   </prop>
-  <prop oor:name="SpoolerPosition" oor:type="oor:int-list" oor:op="fuse">
-    <value>50 100</value>
+  <prop oor:name="Client" oor:op="fuse">
+    <value>Thunderbird</value>
   </prop>
-  <prop oor:name="SpoolerTable" oor:op="fuse">
-    <value>PUBLIC.PUBLIC.Spooler</value>
-  </prop>
-  <prop oor:name="SpoolerColumns" oor:op="fuse">
-    <value>{}</value>
-  </prop>
-  <prop oor:name="SpoolerOrders" oor:op="fuse">
-    <value>[-1, true]</value>
-  </prop>
-  <prop oor:name="MergerPosition" oor:type="oor:int-list" oor:op="fuse">
-    <value>60 120</value>
-  </prop>
-  <prop oor:name="MergerLoadDataSource" oor:op="fuse">
-    <value>true</value>
-  </prop>
-  <prop oor:name="MergerGrid1Columns" oor:op="fuse">
-    <value>{}</value>
-  </prop>
-  <prop oor:name="MergerGrid2Columns" oor:op="fuse">
-    <value>{}</value>
-  </prop>
-  <prop oor:name="MergerGrid1Orders" oor:op="fuse">
-    <value>{}</value>
-  </prop>
-  <prop oor:name="MergerGrid2Orders" oor:op="fuse">
-    <value>{}</value>
-  </prop>
-  <node oor:name="Client">
-    <prop oor:name="Command">
-      <value>thunderbird mid:${MessageId}</value>
+  <node oor:name="Controller" oor:op="fuse">
+    <prop oor:name="PosSize" oor:op="fuse">
+      <value>-1 -1 -1 -1</value>
     </prop>
-    <node oor:name="Parameters">
-      <node oor:name="Parameter1" oor:op="fuse">
-        <prop oor:name="Name">
-          <value>MessageId</value>
-        </prop>
-        <prop oor:name="Command">
-          <value>strip &lt;&gt;</value>
-        </prop>
+  </node>
+  <node oor:name="Spooler" oor:op="fuse">
+    <prop oor:name="PosSize" oor:op="fuse">
+      <value>-1 -1 -1 -1</value>
+    </prop>
+    <prop oor:name="Table" oor:op="fuse">
+      <value>PUBLIC.PUBLIC.Spooler</value>
+    </prop>
+    <node oor:name="Grid" oor:op="fuse">
+      <prop oor:name="Columns" oor:op="fuse">
+        <value>{}</value>
+      </prop>
+      <prop oor:name="Orders" oor:op="fuse">
+        <value>[-1, true]</value>
+      </prop>
+    </node>
+  </node>
+  <node oor:name="Merger" oor:op="fuse">
+    <prop oor:name="PosSize">
+      <value>-1 -1 -1 -1</value>
+    </prop>
+    <prop oor:name="LoadDataSource" oor:op="fuse">
+      <value>true</value>
+    </prop>
+    <node oor:name="Grid1" oor:op="fuse">
+      <prop oor:name="Columns" oor:op="fuse">
+        <value>{}</value>
+      </prop>
+      <prop oor:name="Orders" oor:op="fuse">
+        <value>{}</value>
+      </prop>
+    </node>
+    <node oor:name="Grid2" oor:op="fuse">
+      <prop oor:name="Columns" oor:op="fuse">
+        <value>{}</value>
+      </prop>
+      <prop oor:name="Orders" oor:op="fuse">
+        <value>{}</value>
+      </prop>
+    </node>
+  </node>
+  <node oor:name="Setup" oor:op="fuse">
+    <prop oor:name="PosSize" oor:op="fuse">
+      <value>-1 -1 -1 -1</value>
+    </prop>
+    <prop oor:name="Update" oor:op="fuse">
+      <value>0</value>
+    </prop>
+  </node>
+  <node oor:name="DataBase">
+    <prop oor:name="CsvOptions">
+      <value>.csv;fs=|;ignore_first=true;encoding=UTF-8;quoted=true</value>
+    </prop>
+    <node oor:name="ConnectionInfos">
+      <prop oor:name="hsqldb.default_table_type" oor:type="xs:string" oor:op="fuse">
+        <value>cached</value>
+      </prop>
+      <prop oor:name="ifexists" oor:type="xs:string" oor:op="fuse">
+        <value>true</value>
+      </prop>
+    </node>
+  </node>
+  <node oor:name="Editors"/>
+  <node oor:name="Logs"/>
+  <node oor:name="Clients">
+    <node oor:name="Thunderbird" oor:op="fuse">
+      <prop oor:name="Command">
+        <value>
+          <it>thunderbird</it>
+          <it>mid:${MessageId}</it>
+        </value>
+      </prop>
+      <node oor:name="Parameters">
+        <node oor:name="Parameter1" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>
+              <it>strip &lt;&gt;</it>
+            </value>
+          </prop>
+        </node>
+      </node>
+    </node>
+    <node oor:name="Betterbird" oor:op="fuse">
+      <prop oor:name="Command">
+        <value>
+          <it>betterbird</it>
+          <it>mid:${MessageId}</it>
+        </value>
+      </prop>
+      <node oor:name="Parameters">
+        <node oor:name="Parameter1" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>
+              <it>strip &lt;&gt;</it>
+            </value>
+          </prop>
+        </node>
+      </node>
+    </node>
+    <node oor:name="Evolution" oor:op="fuse">
+      <prop oor:name="Command">
+        <value>
+          <it>evolution</it>
+          <it>mid:${MessageId}</it>
+        </value>
+      </prop>
+      <node oor:name="Parameters">
+        <node oor:name="Parameter1" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>
+              <it>strip &lt;&gt;</it>
+            </value>
+          </prop>
+        </node>
+      </node>
+    </node>
+    <node oor:name="KMail" oor:op="fuse">
+      <prop oor:name="Command">
+        <value>
+          <it>kmail</it>
+          <it>--view</it>
+          <it>mid:${MessageId}</it>
+        </value>
+      </prop>
+      <node oor:name="Parameters">
+        <node oor:name="Parameter1" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>
+              <it>strip &lt;&gt;</it>
+            </value>
+          </prop>
+        </node>
+      </node>
+    </node>
+    <node oor:name="Apple Mail" oor:op="fuse">
+      <prop oor:name="Command">
+        <value>
+          <it>open</it>
+          <it>message://%3C${MessageId}%3E</it>
+        </value>
+      </prop>
+      <node oor:name="Parameters">
+        <node oor:name="Parameter1" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>strip &lt;&gt;</value>
+          </prop>
+        </node>
+        <node oor:name="Parameter2" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>encodeURIComponent</value>
+          </prop>
+        </node>
+      </node>
+    </node>
+    <node oor:name="System (Linux)" oor:op="fuse">
+      <prop oor:name="Command">
+        <value>
+          <it>xdg-open</it>
+          <it>mid:${MessageId}</it>
+        </value>
+      </prop>
+      <node oor:name="Parameters">
+        <node oor:name="Parameter1" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>
+              <it>strip &lt;&gt;</it>
+            </value>
+          </prop>
+        </node>
+      </node>
+    </node>
+    <node oor:name="System (Windows)" oor:op="fuse">
+      <prop oor:name="Command">
+        <value>
+          <it>cmd</it>
+          <it>/c</it>
+          <it>start</it>
+          <it></it>
+          <it>mid:${MessageId}</it>
+        </value>
+      </prop>
+      <node oor:name="Parameters">
+        <node oor:name="Parameter1" oor:op="fuse">
+          <prop oor:name="Name">
+            <value>MessageId</value>
+          </prop>
+          <prop oor:name="Command">
+            <value>
+              <it>strip &lt;&gt;</it>
+            </value>
+          </prop>
+        </node>
       </node>
     </node>
   </node>

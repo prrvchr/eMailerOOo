@@ -27,83 +27,70 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
-import unohelper
+from com.sun.star.awt import Rectangle
 
 from com.sun.star.frame.DispatchResultState import SUCCESS
 
-from com.sun.star.logging.LogLevel import INFO
-from com.sun.star.logging.LogLevel import SEVERE
-
-from com.sun.star.sdb.CommandType import TABLE
-
-from com.sun.star.util.MeasureUnit import APPFONT
-
 from com.sun.star.view.SelectionType import MULTI
 
-from ...grid import GridManager
+from ...grid.gridmanager import GridManager
 
-from ...unotool import TaskEvent
+from ...logger.helper import getLoggerUrl
 
-from ...unotool import createService
-from ...unotool import executeDesktopDispatch
-from ...unotool import getConfiguration
-from ...unotool import getPathSettings
-from ...unotool import getResourceLocation
-from ...unotool import getStringResource
-from ...unotool import saveTopWindowPosition
+from ...unotool.helper import executeDesktopDispatch
+from ...unotool.helper import getConfiguration
+from ...unotool.helper import getFileContent
+from ...unotool.helper import getPathSettings
+from ...unotool.helper import getResourceLocation
+from ...unotool.helper import getSimpleFile
+from ...unotool.helper import getStringResource
+from ...unotool.helper import saveWindowPosSize
 
 from ...listener import DispatchListener
 
 from ...helper import getMailSpooler
 
-from ...dbtool import getValueFromResult
+from ...dbtool.helper import getValueFromResult
 
-from ...oauth20 import setParametersArguments
+from ...oauth20.oauth2tool import setParametersArguments
+
+from ...config.configuration import g_dialog
 
 from ...configuration import g_identifier
-from ...configuration import g_extension
-from ...configuration import g_fetchsize
 
 from string import Template
-from urllib import parse
-from collections import OrderedDict
-from threading import Thread
-import json
-import traceback
 
 
-class SpoolerModel(unohelper.Base):
-    def __init__(self, ctx, datasource):
+class SpoolerModel():
+    def __init__(self, ctx):
         self._ctx = ctx
+        self._closing = False
         self._diposed = False
-        self._path = getPathSettings(ctx).Work
-        self._datasource = datasource
-        self._spooler = getMailSpooler(ctx)
+        self._spooler = None
         self._rowset = None
         self._grid = None
         self._status = 1
-        self._dispatch = TaskEvent(True)
+        self._indicator = None
+        self._path = getPathSettings(ctx).Work
         self._identifiers = ('JobId', )
         self._url = getResourceLocation(ctx, g_identifier, 'img')
         self._config = getConfiguration(ctx, g_identifier, True)
-        self._resolver = getStringResource(ctx, g_identifier, 'dialogs', 'SpoolerDialog')
-        self._resources = {'Title':       'SpoolerDialog.Title',
-                           'State':       'SpoolerDialog.Label2.Label.%s',
-                           'TabTitle':    'SpoolerTab%s.Title',
-                           'GridColumns': 'SpoolerTab1.Grid1.Column.%s',
-                           'MsgBoxTitle': 'SpoolerMsgBox.Title'}
-
-    @property
-    def _dataSource(self):
-        return self._datasource
+        self._resolver = getStringResource(ctx, g_identifier, g_dialog, 'SpoolerWindow')
+        self._resources = {'Title':       'SpoolerWindow.Title',                    # noqa
+                           'Button':      'SpoolerWindow.CommandButton7.Label.%s',  # noqa
+                           'Label':       'SpoolerWindow.Label1.Label.%s',          # noqa
+                           'GridColumns': 'SpoolerWindow.Grid1.Column.%s'}
 
     @property
     def Path(self):
         return self._path
+
     @Path.setter
     def Path(self, path):
         self._path = path
+
+    def close(self):
+        self._closing = True
 
 # XDispatchResultListener
     def dispatchFinished(self, notification):
@@ -111,6 +98,19 @@ class SpoolerModel(unohelper.Base):
             self._path = notification.Result
 
 # SpoolerModel getter methods
+    def getSpooler(self):
+        return self._spooler
+
+    def getLabelState(self, state):
+        return self._getLabelState(state)
+
+    def initToggleState(self):
+        state = int(self._spooler.isRunning())
+        return state, self._getToggleState(state), self._getLabelState(state)
+
+    def getToggleState(self, state):
+        return state, self._getToggleState(state), self._getLabelState(state)
+
     def hasGridSelectedRows(self):
         return self._grid.hasSelectedRows()
 
@@ -128,21 +128,43 @@ class SpoolerModel(unohelper.Base):
     def isDisposed(self):
         return self._diposed
 
-    def getDialogTitles(self):
-        return self._getDialogTitle(), self._getTabTitle(1), self._getTabTitle(2), self._getTabTitle(3)
+    def getViewData(self):
+        return self._getWindowPosSize(), self._getDialogTitle()
 
-    def getDialogPosition(self):
-        return uno.createUnoStruct('com.sun.star.awt.Point', *self._config.getByName('SpoolerPosition'))
+    def getDialogTitle(self):
+        return self._getDialogTitle()
 
-    def getRowClientInfo(self):
-        link = False
-        sent = self.getSelectedColumn('State') == 1
-        if sent:
-            sender = self.getSelectedColumn('Sender')
-            client = self._config.getByName('Senders').getByName(sender).getByName('Client')
-            if client:
-                link = self._config.getByName('Urls').hasByName(client)
-        return sent, link
+    def setIndicator(self, indicator):
+        self._indicator = indicator
+
+    def hasIndicator(self):
+        return self._indicator is not None
+
+    def getRowClientInfo(self, selected):
+        sent = link = running = False
+        if selected:
+            sent = self.getSelectedColumn('State') == 1
+            if sent:
+                sender = self.getSelectedColumn('Sender')
+                client = self._config.getByName('Senders').getByName(sender).getByName('Client')
+                if client:
+                    link = self._config.getByName('Urls').hasByName(client)
+            if self._spooler:
+                running = self._spooler.isRunning()
+        return selected, sent, link, running
+
+    def getLogContent(self, name):
+        url, roller = getLoggerUrl(self._ctx, name)
+        if roller is not None:
+            return getFileContent(getSimpleFile(self._ctx), url)
+        return ''
+
+    def clearLog(self, name):
+        url, roller = getLoggerUrl(self._ctx, name)
+        if url and roller:
+            sf = getSimpleFile(self._ctx)
+            if sf.exists(url):
+                sf.kill(url)
 
     def hasDispatch(self):
         return not self._dispatch.isSet() or self._status != 1
@@ -153,20 +175,14 @@ class SpoolerModel(unohelper.Base):
     def endDispatch(self):
         self._dispatch.set()
 
+    def getSelectedJobs(self):
+        return self._grid.getSelectedIdentifiers('JobId')
+
     def startDispatch(self, frame, listener):
         self._dispatch.clear()
         job = self._grid.getSelectedIdentifier('JobId')
-        kwargs = {'TaskEvent': self._dispatch, 'JobIds': (job, ), 'Frame': frame}
+        kwargs = {'JobIds': (job, ), 'Frame': frame}
         executeDesktopDispatch(self._ctx, 'emailer:GetMail', listener, **kwargs)
-
-    def setSpoolerStatus(self, status):
-        self._status = status
-        resource = self._resources.get('State') % status
-        label = self._resolver.resolveString(resource)
-        return label, int(status == 2), bool(status)
-
-    def getSpoolerStatus(self):
-        return self._status
 
     def getSenderClient(self, sender):
         client = None
@@ -185,7 +201,14 @@ class SpoolerModel(unohelper.Base):
         return cmd, opt
 
     def getClientCommand(self, arguments):
-        return self._getCommand(self._config.getByName('Client'), arguments)
+        cmd = None
+        opt = ''
+        name = self._config.getByName('Client')
+        clients = self._config.getByName('Clients')
+        if name and clients.hasByName(name):
+            client = clients.getByName(name)
+            cmd, opt = self._getCommand(client, arguments)
+        return cmd, opt
 
     def getCommandArguments(self):
         sender = self.getSelectedColumn('Sender')
@@ -208,8 +231,43 @@ class SpoolerModel(unohelper.Base):
         return cmd, opt
 
 # SpoolerModel setter methods
-    def initSpooler(self, *args):
-        Thread(target=self._initSpooler, args=args).start()
+    def initSpooler(self, row, spooler):
+        self._spooler = getMailSpooler(self._ctx)
+        self._spooler.addContentListener(row)
+        self._spooler.addSpoolerListener(spooler)
+
+    def startSpooler(self, indicator):
+        self._indicator = indicator
+        self._spooler.start(indicator)
+
+    def stopSpooler(self):
+        self._spooler.stop()
+
+    def getIndicator(self):
+        indicator = self._indicator
+        self._indicator = None
+        return indicator
+
+    def isSpoolerRunning(self):
+        return self._spooler.isRunning()
+
+    def addSpoolerIndicator(self, indicator):
+        if self._spooler:
+            self._indicator = indicator
+            self._spooler.addStatusIndicator(indicator)
+
+    def isGridInitialized(self):
+        return self._grid is not None
+
+    def initGrid(self, rowset, listener, window, size):
+        self._rowset = rowset
+        resources = (self._resolver, self._resources.get('GridColumns'))
+        self._grid = GridManager(self._ctx, self._url, window, size, 'Spooler/Grid/', MULTI, resources)
+        self._grid.addSelectionListener(listener)
+        return self._grid.getLayout()
+
+    def getGrid(self):
+        return self._grid
 
     def setGridData(self, rowset):
         self._grid.setDataModel(rowset, self._identifiers)
@@ -222,37 +280,49 @@ class SpoolerModel(unohelper.Base):
         kwargs = {'Path': self._path}
         executeDesktopDispatch(self._ctx, 'emailer:ShowMailer', listener, **kwargs)
 
-    def save(self, position):
-        saveTopWindowPosition(self._config, position, 'SpoolerPosition')
+    def save(self, possize):
+        saveWindowPosSize(self._config, possize, 'Spooler')
         self._grid.saveColumnSettings()
+
+    def disposeSpooler(self, row, spooler):
+        if self._spooler:
+            if row:
+                self._spooler.removeContentListener(row)
+            if spooler:
+                self._spooler.removeSpoolerListener(spooler)
+            if self._indicator:
+                self._spooler.removeStatusIndicator(self._indicator)
+            self._spooler.dispose()
+        self._spooler = None
+        self._indicator = None
 
     def dispose(self):
         self._diposed = True
         if self._grid:
             self._grid.dispose()
-        self._datasource.dispose()
-        self._spooler.dispose()
+        self._grid = None
+        if self._spooler:
+            self._spooler.dispose()
+        self._spooler = None
 
     def removeRows(self, rows):
         jobs = self._getRowsJobs(rows)
         self._spooler.removeJobs(jobs)
 
-    def getMsgBoxTitle(self):
-        resource = self._resources.get('MsgBoxTitle')
-        return self._resolver.resolveString(resource)
-
 # SpoolerModel private getter methods
+    def _getWindowPosSize(self):
+        return Rectangle(*self._config.getByHierarchicalName('Spooler/PosSize'))
+
     def _getRowsJobs(self, rows):
         jobs = []
         i = self._rowset.findColumn('JobId')
         for row in rows:
-            self._rowset.absolute(row +1)
+            self._rowset.absolute(row + 1)
             jobs.append(getValueFromResult(self._rowset, i))
         return tuple(jobs)
 
     def _getQueryTable(self):
-        table = self._config.getByName('SpoolerTable')
-        return table
+        return self._config.getByHierarchicalName('Spooler/Table')
 
 # SpoolerModel private setter methods
     def _initSpooler(self, sender, window, listener1, listener2, start):
@@ -268,7 +338,10 @@ class SpoolerModel(unohelper.Base):
         resource = self._resources.get('Title')
         return self._resolver.resolveString(resource)
 
-    def _getTabTitle(self, tabid):
-        resource = self._resources.get('TabTitle') % tabid
+    def _getLabelState(self, state):
+        resource = self._resources.get('Label') % state
         return self._resolver.resolveString(resource)
 
+    def _getToggleState(self, state):
+        resource = self._resources.get('Button') % state
+        return self._resolver.resolveString(resource)

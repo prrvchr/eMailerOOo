@@ -32,6 +32,12 @@
   oor:name="eMailerOOo"
   xml:lang="en-US">
   <templates>
+    <group oor:name="EditorSet">
+      <prop oor:name="PosSize" oor:type="oor:int-list"/>
+    </group>
+    <group oor:name="LogSet">
+      <prop oor:name="PosSize" oor:type="oor:int-list"/>
+    </group>
     <group oor:name="ServerSet">
       <prop oor:name="ServerName" oor:type="xs:string"/>
       <prop oor:name="Port" oor:type="xs:int"/>
@@ -93,18 +99,44 @@
   </templates>
   <component>
     <prop oor:name="ConnectTimeout" oor:type="xs:short"/>
+    <prop oor:name="RunDelay" oor:type="xs:double"/>
+    <prop oor:name="ErrorMode" oor:type="xs:short"/>
     <prop oor:name="IspDBUrl" oor:type="xs:string"/>
-    <prop oor:name="SpoolerPosition" oor:type="oor:int-list"/>
-    <prop oor:name="SpoolerTable" oor:type="xs:string"/>
-    <prop oor:name="SpoolerColumns" oor:type="xs:string"/>
-    <prop oor:name="SpoolerOrders" oor:type="xs:string"/>
-    <prop oor:name="MergerPosition" oor:type="oor:int-list"/>
-    <prop oor:name="MergerLoadDataSource" oor:type="xs:boolean"/>
-    <prop oor:name="MergerGrid1Columns" oor:type="xs:string"/>
-    <prop oor:name="MergerGrid2Columns" oor:type="xs:string"/>
-    <prop oor:name="MergerGrid1Orders" oor:type="xs:string"/>
-    <prop oor:name="MergerGrid2Orders" oor:type="xs:string"/>
-    <node-ref oor:name="Client" oor:node-type="CommandSet"/>
+    <prop oor:name="Client" oor:type="xs:string"/>
+    <group oor:name="Controller">
+      <prop oor:name="PosSize" oor:type="oor:int-list"/>
+    </group>
+    <group oor:name="Spooler">
+      <prop oor:name="PosSize" oor:type="oor:int-list"/>
+      <prop oor:name="Table" oor:type="xs:string"/>
+      <group oor:name="Grid">
+        <prop oor:name="Columns" oor:type="xs:string"/>
+        <prop oor:name="Orders" oor:type="xs:string"/>
+      </group>
+    </group>
+    <group oor:name="Merger">
+      <prop oor:name="PosSize" oor:type="oor:int-list"/>
+      <prop oor:name="LoadDataSource" oor:type="xs:boolean"/>
+      <group oor:name="Grid1">
+        <prop oor:name="Columns" oor:type="xs:string"/>
+        <prop oor:name="Orders" oor:type="xs:string"/>
+      </group>
+      <group oor:name="Grid2">
+        <prop oor:name="Columns" oor:type="xs:string"/>
+        <prop oor:name="Orders" oor:type="xs:string"/>
+      </group>
+    </group>
+    <group oor:name="Setup">
+      <prop oor:name="PosSize" oor:type="oor:int-list"/>
+      <prop oor:name="Update" oor:type="xs:short"/>
+    </group>
+    <group oor:name="DataBase">
+      <prop oor:name="CsvOptions" oor:type="xs:string"/>
+      <group oor:name="ConnectionInfos" oor:extensible="true"/>
+    </group>
+    <set oor:name="Editors" oor:node-type="EditorSet"/>
+    <set oor:name="Logs" oor:node-type="LogSet"/>
+    <set oor:name="Clients" oor:node-type="CommandSet"/>
     <set oor:name="Urls" oor:node-type="CommandSet"/>
     <set oor:name="Senders" oor:node-type="SenderSet"/>
     <set oor:name="Providers" oor:node-type="ProviderSet"/>

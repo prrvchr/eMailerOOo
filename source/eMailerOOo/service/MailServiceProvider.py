@@ -27,7 +27,6 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
 import unohelper
 
 from com.sun.star.lang import XServiceInfo
@@ -43,19 +42,17 @@ from com.sun.star.logging.LogLevel import ALL
 from com.sun.star.logging.LogLevel import INFO
 from com.sun.star.logging.LogLevel import SEVERE
 
-from emailer import ImapService
-from emailer import Pop3Service
-from emailer import SmtpService
+from emailer.mailservice.imapservice import ImapService
+from emailer.mailservice.pop3service import Pop3Service
+from emailer.mailservice.smtpservice import SmtpService
 
-from emailer import getLogger
+from emailer.logger.helper import getLogger
 
-from emailer import getConfiguration
+from emailer.unotool.helper import getConfiguration
 
-from emailer import g_identifier
-from emailer import g_mailservicelog
+from emailer.configuration import g_identifier
+from emailer.configuration import g_mailservicelog
 
-from email.utils import parseaddr
-import traceback
 
 # pythonloader looks for a static g_ImplementationHelper variable
 g_ImplementationHelper = unohelper.ImplementationHelper()
@@ -68,23 +65,20 @@ class MailServiceProvider(unohelper.Base,
                           XServiceInfo):
     def __init__(self, ctx):
         self._ctx = ctx
-        mtd = '__init__'
-        self._cls = 'MailServiceProvider'
         logger = getLogger(ctx, g_mailservicelog)
         debug = logger.Level == ALL
         if debug:
-            logger.logprb(INFO, self._cls, mtd, 101)
+            logger.logr(INFO, 30101)
         self._providers = None
         self._provider = 'Providers'
         self._logger = logger
         self._debug = debug
         if debug:
-            logger.logprb(INFO, self._cls, mtd, 102)
+            logger.logr(INFO, 30102)
 
     def create(self, stype):
-        mtd = 'create'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 111, stype.value)
+            self._logger.logr(INFO, 30201, stype.value)
         if stype == SMTP:
             service = SmtpService(self._ctx, self._logger, self._getProviders(), self._debug)
         elif stype == POP3:
@@ -92,19 +86,20 @@ class MailServiceProvider(unohelper.Base,
         elif stype == IMAP:
             service = ImapService(self._ctx, self._logger, self._getProviders(), self._debug)
         else:
-            e = self._getNoMailServiceProviderException(112, stype.value)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, e.Message)
-            raise e
+                self._logger.logr(SEVERE, 30202, stype.value)
+            raise self._getNoMailServiceProviderException(30202, stype.value)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 113, stype.value)
+            self._logger.logr(INFO, 30203, stype.value)
         return service
 
     # XServiceInfo
     def supportsService(self, service):
         return g_ImplementationHelper.supportsService(g_ImplementationName, service)
+
     def getImplementationName(self):
         return g_ImplementationName
+
     def getSupportedServiceNames(self):
         return g_ImplementationHelper.getSupportedServiceNames(g_ImplementationName)
 
@@ -119,6 +114,7 @@ class MailServiceProvider(unohelper.Base,
         e.Message = self._logger.resolveString(code, *args)
         e.Context = self
         return e
+
 
 g_ImplementationHelper.addImplementation(MailServiceProvider,             # UNO object class
                                          g_ImplementationName,            # Implementation name

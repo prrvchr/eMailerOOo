@@ -27,75 +27,115 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
-import unohelper
+from com.sun.star.awt import Size
 
-from ...unotool import getContainerWindow
-from ...unotool import getDialogPosSize
-from ...unotool import getTopWindow
-from ...unotool import getTopWindowPosition
+from ...unotool.layout import Layout
+
+from ...unotool.sublayout import SubLayout
+
+from ...unotool.indicator import Factory as Indicator
+
+from ...unotool.helper import getContainerWindow
+from ...unotool.helper import getTopWindow
+from ...unotool.helper import getWindowPosSize
+from ...unotool.helper import setWindowPosSize
 
 from ...configuration import g_identifier
 from ...configuration import g_spoolerframe
 
-import traceback
 
-class SpoolerView(unohelper.Base):
-    def __init__(self, ctx, handler, listener, handler1, listener1, point, titles):
-        rectangle = getDialogPosSize(ctx, g_identifier, 'SpoolerDialog', point)
-        self._frame = getTopWindow(ctx, g_spoolerframe, rectangle)
-        self._frame.setTitle(titles[0])
-        parent = self._frame.getContainerWindow()
-        self._dialog = getContainerWindow(ctx, parent, handler, g_identifier, 'SpoolerDialog')
+class SpoolerView():
+    def __init__(self, ctx, handler, listener, possize, title):
+        self._ctx = ctx
+        self._frame = getTopWindow(ctx, g_spoolerframe)
+        window = self._frame.getContainerWindow()
+        self._window = getContainerWindow(ctx, window, handler, g_identifier, 'SpoolerWindow')
         # XXX: setComponent is needed if we want a StatusIndicator at the bottom
-        self._frame.setComponent(self._dialog, None)
-        self._dialog.setVisible(True)
+        self._frame.setComponent(self._window, None)
         self._frame.addCloseListener(listener)
-        self._tab, tab1, tab2, tab3 = self._getTabPages('Tab1', 1, titles)
-        self._tab1 = getContainerWindow(ctx, tab1.getPeer(), handler1, g_identifier, 'SpoolerTab1')
-        self._setModelSize(self._tab.Model, self._tab1.Model)
-        self._tab1.setVisible(True)
-        self._tab2 = getContainerWindow(ctx, tab2.getPeer(), None, g_identifier, 'SpoolerTab2')
-        self._tab2.setVisible(True)
-        self._tab3 = getContainerWindow(ctx, tab3.getPeer(), None, g_identifier, 'SpoolerTab3')
-        self._tab3.setVisible(True)
-        self._tab.addTabPageContainerListener(listener1)
+        self._layout = SubLayout(Layout(self._window, **self._getLayout()))
+        self._indicator = Indicator(self._frame, self._layout)
+        self._size = Size(self._getGridWindow().Model.Width, self._getGridWindow().Model.Height)
+        setWindowPosSize(ctx, window, self._window, possize)
+        self._window.addWindowListener(self._layout)
+        self._frame.setTitle(title)
+        self._window.setVisible(True)
+        window.setVisible(True)
 
 # SpoolerView getter methods
-    def getDialogPosition(self):
-        return getTopWindowPosition(self._frame.getContainerWindow())
+    def getWindowPosSize(self):
+        return getWindowPosSize(self._frame.getContainerWindow())
 
     def getFrame(self):
         return self._frame
 
     def getWindow(self):
-        return self._dialog
+        return self._window
+
+    def getGridData(self):
+        return self._getGridWindow(), self._size
 
     def getGridWindow(self):
         return self._getGridWindow()
 
-    def getActiveTab(self):
-        return self._tab.ActiveTabPageID
+    def getGridSize(self):
+        return self._size()
+
+    def getIndicator(self):
+        return self._indicator.createIndicator()
+
+    def getToggleButton(self):
+        return self._getToggleButton().Model.State
 
 # SpoolerView setter methods
+    def toFront(self):
+        self._frame.getContainerWindow().toFront()
+
     def close(self):
+        print("SpoolerView.close()")
         self._frame.close(True)
 
-    def initView(self):
-        self.enableStartSpooler(True)
+    def dispose(self):
+        print("SpoolerView.dispose()")
+        if self._indicator:
+            self._indicator.dispose()
+            self._indicator = None
+        if self._layout:
+            self._layout.dispose()
+            self._layout = None
+        if self._frame:
+            self._frame.setComponent(None, None)
+            self._frame.getContainerWindow().dispose()
+            self._frame = None
+
+    def initView(self, layout):
+        self._getButtonController().Model.Enabled = True
         self._getButtonClose().Model.Enabled = True
         self._getButtonAdd().Model.Enabled = True
+        self._getLabelState().Text = ''
+        self._layout.addLayout(layout)
+        # Grid should be made visible during initial setup.
+        layout.window.setVisible(True)
+        # Grid should be show.
+        self._window.Model.Step = 2
 
-    def activateTab(self, tab):
-        self._setDialogStep(int(tab == 1))
+    def resetIndicator(self, indicator):
+        self._indicator.resetIndicator(indicator)
 
-    def enableButtons(self, selected, sent, link):
-        self._getButtonEmlView().Model.Enabled = selected
+    def enableEmlView(self, enabled):
+        self._getButtonEmlView().Model.Enabled = enabled
+
+    def enableToggleButton(self, enabled):
+        self._getToggleButton().Model.Enabled = enabled
+
+    def enableButtons(self, selected, sent, link, running):
+        self._getButtonEmlView().Model.Enabled = not running and selected
         self._getButtonClientView().Model.Enabled = selected and sent
         self._getButtonWebView().Model.Enabled = selected and sent and link
         self._getButtonResubmit().Model.Enabled = selected
         self._getButtonAdd().Model.Enabled = True
         self._getButtonRemove().Model.Enabled = selected
+        self._getButtonController().Model.Enabled = True
 
     def disableButtons(self):
         self._getButtonEmlView().Model.Enabled = False
@@ -104,93 +144,78 @@ class SpoolerView(unohelper.Base):
         self._getButtonResubmit().Model.Enabled = False
         self._getButtonAdd().Model.Enabled = False
         self._getButtonRemove().Model.Enabled = False
+        self._getButtonController().Model.Enabled = False
 
-    def enableStartSpooler(self, enabled):
-        self._getButtonStartSpooler().Model.Enabled = enabled
-
-    def setSpoolerState(self, text, state, enabled):
-        model = self._getButtonStartSpooler().Model
-        model.State = state
-        model.Enabled = enabled
-        self._getButtonClose().Model.Enabled = enabled
+    def setLabelState(self, text):
         self._getLabelState().Text = text
 
-    def updateLog1(self, text, length):
-        control = self._getSpoolerLog()
-        self._updateLog(control, text, length)
+    def setToggleState(self, state, label, text):
+        control = self._getToggleButton().Model
+        control.State = state
+        control.Label = label
+        self._getLabelState().Text = text
 
-    def updateLog2(self, text, length):
-        control = self._getMailServiceLog()
-        self._updateLog(control, text, length)
+# SpoolerView private getter methods
+    def _getLayout(self):
+        return {'controls': self._getControls(),
+                'bottoms': self._getBottoms(),
+                'lefts': self._getLefts(),
+                'tops': self._getTops()}
 
-# SpoolerView private setter methods
-    def _updateLog(self, control, text, length):
-        selection = uno.createUnoStruct('com.sun.star.awt.Selection')
-        selection.Min = length
-        selection.Max = length
-        control.Text = text
-        control.setSelection(selection)
+    def _getControls(self):
+        yield self._getGridWindow()
 
-    def _setDialogStep(self, step):
-        self._dialog.Model.Step = step
+    def _getBottoms(self):
+        yield self._getViewSpooler()
+        yield self._getViewMailer()
+        yield self._getButtonController()
+        yield self._getButtonClose()
+
+    def _getLefts(self):
+        yield self._getToggleButton()
+        yield self._getLabelState()
+
+    def _getTops(self):
+        yield self._getButtonResubmit()
+        yield self._getButtonAdd()
+        yield self._getButtonRemove()
 
 # SpoolerView private control methods
-    def _getButtonStartSpooler(self):
-        return self._dialog.getControl('CommandButton1')
-
-    def _getButtonClose(self):
-        return self._dialog.getControl('CommandButton3')
+    def _getLabelState(self):
+        return self._window.getControl('Label1')
 
     def _getButtonEmlView(self):
-        return self._tab1.getControl('CommandButton1')
+        return self._window.getControl('CommandButton1')
 
     def _getButtonClientView(self):
-        return self._tab1.getControl('CommandButton2')
+        return self._window.getControl('CommandButton2')
 
     def _getButtonWebView(self):
-        return self._tab1.getControl('CommandButton3')
+        return self._window.getControl('CommandButton3')
 
     def _getButtonResubmit(self):
-        return self._tab1.getControl('CommandButton4')
+        return self._window.getControl('CommandButton4')
 
     def _getButtonAdd(self):
-        return self._tab1.getControl('CommandButton5')
+        return self._window.getControl('CommandButton5')
 
     def _getButtonRemove(self):
-        return self._tab1.getControl('CommandButton6')
+        return self._window.getControl('CommandButton6')
+
+    def _getToggleButton(self):
+        return self._window.getControl('CommandButton7')
+
+    def _getViewSpooler(self):
+        return self._window.getControl('CommandButton8')
+
+    def _getViewMailer(self):
+        return self._window.getControl('CommandButton9')
+
+    def _getButtonController(self):
+        return self._window.getControl('CommandButton10')
+
+    def _getButtonClose(self):
+        return self._window.getControl('CommandButton11')
 
     def _getGridWindow(self):
-        return self._tab1.getControl('FrameControl1')
-
-    def _getLabelState(self):
-        return self._dialog.getControl('Label2')
-
-    def _getSpoolerLog(self):
-        return self._tab2.getControl('TextField1')
-
-    def _getMailServiceLog(self):
-        return self._tab3.getControl('TextField1')
-
-# SpoolerView private methods
-    def _getTabPages(self, name, tabid, titles):
-        service = 'com.sun.star.awt.tab.UnoControlTabPageContainerModel'
-        model = self._dialog.Model.createInstance(service)
-        self._dialog.Model.insertByName(name, model)
-        tab = self._dialog.getControl(name)
-        tab1 = self._getTabPage(tab, model, titles[1], 0)
-        tab2 = self._getTabPage(tab, model, titles[2], 1)
-        tab3 = self._getTabPage(tab, model, titles[3], 2)
-        tab.ActiveTabPageID = tabid
-        return tab, tab1, tab2, tab3
-
-    def _getTabPage(self, tab, model, title, tabid):
-        page = model.createTabPage(tabid + 1)
-        page.Title = title
-        index = model.getCount()
-        model.insertByIndex(index, page)
-        return tab.getControls()[tabid]
-
-    def _setModelSize(self, model, size):
-        model.Width = size.Width
-        model.Height = size.Height
-
+        return self._window.getControl('FrameControl1')

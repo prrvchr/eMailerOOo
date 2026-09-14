@@ -27,10 +27,8 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
 import unohelper
 
-from com.sun.star.logging.LogLevel import ALL
 from com.sun.star.logging.LogLevel import INFO
 from com.sun.star.logging.LogLevel import SEVERE
 
@@ -47,7 +45,7 @@ from com.sun.star.io import ConnectException
 from com.sun.star.io import UnknownHostException
 
 from com.sun.star.mail import MailException
-from com.sun.star.mail import XSmtpService2
+from com.sun.star.mail import XSmtpService2  # noqa
 
 from .helper import getHttpProvider
 from .helper import getHttpServer
@@ -55,11 +53,11 @@ from .helper import getHttpRequest
 from .helper import getOAuth2TokenWithParameters
 from .helper import executeHttpRequest
 
-from ..oauth20 import getRequest
+from ..oauth20.oauth2tool import getRequest
 
-from ..unotool import getConfiguration
-from ..unotool import getExceptionMessage
-from ..unotool import hasInterface
+from ..unotool.helper import getConfiguration
+from ..unotool.helper import getExceptionMessage
+from ..unotool.helper import hasInterface
 
 from ..configuration import g_identifier
 
@@ -72,22 +70,19 @@ from smtplib import SMTPRecipientsRefused
 from smtplib import SMTPSenderRefused
 
 from collections import OrderedDict
-import traceback
 
 
 class SmtpService(unohelper.Base,
                   XSmtpService2):
     def __init__(self, ctx, logger, providers, debug):
-        mtd = '__init__'
-        self._cls = 'SmtpService'
         self._ctx = ctx
         if debug:
-            logger.logprb(INFO, self._cls, mtd, 201)
+            logger.logr(INFO, 40101)
         self._providers = providers
         self._listeners = []
-        self._supportedconnection =     ('Insecure', 'SSL', 'TLS')
+        self._supportedconnection = ('Insecure', 'SSL', 'TLS')
         self._supportedauthentication = ('None', 'Login', 'OAuth2')
-        self._supportedmechanism =      ('OAUTHBEARER', 'XOAUTH2')
+        self._supportedmechanism = ('OAUTHBEARER', 'XOAUTH2')
         self._server = None
         self._context = None
         self._tokens = None
@@ -96,7 +91,7 @@ class SmtpService(unohelper.Base,
         self._logger = logger
         self._debug = debug
         if debug:
-            logger.logprb(INFO, self._cls, mtd, 202)
+            logger.logr(INFO, 40102)
 
 # XMailService interface implementation
     def addConnectionListener(self, listener):
@@ -118,9 +113,8 @@ class SmtpService(unohelper.Base,
         return self._context
 
     def connect(self, context, authenticator):
-        mtd = 'connect'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 211)
+            self._logger.logr(INFO, 40201)
         if self.isConnected():
             raise AlreadyConnectedException()
         if not hasInterface(context, 'com.sun.star.uno.XCurrentContext'):
@@ -133,13 +127,12 @@ class SmtpService(unohelper.Base,
         for listener in self._listeners:
             listener.connected(notify)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 212)
+            self._logger.logr(INFO, 40202)
 
     def disconnect(self):
-        mtd = 'disconnect'
         if self.isConnected():
             if self._debug:
-                self._logger.logprb(INFO, self._cls, mtd, 291)
+                self._logger.logr(INFO, 41001)
             if self._isSmtpServer():
                 self._server.quit()
             self._server = None
@@ -148,7 +141,7 @@ class SmtpService(unohelper.Base,
             for listener in self._listeners:
                 listener.disconnected(notify)
             if self._debug:
-                self._logger.logprb(INFO, self._cls, mtd, 292)
+                self._logger.logr(INFO, 41002)
 
     def isConnected(self):
         return self._server is not None
@@ -176,82 +169,85 @@ class SmtpService(unohelper.Base,
         return self._provider is None
 
     def _getHttpServer(self, provider, url, host, user):
-        mtd = '_getHttpServer'
         self._provider = provider
         server = getHttpServer(self._ctx, url, host, user)
         if server is None:
-            msg = self._logger.resolveString(221, user)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40301, user)
+            msg = self._logger.resolveString(40301, user)
             raise AuthenticationFailedException(msg, self)
         return server
 
     def _getSmtpServer(self, context, host, user, password):
-        mtd = '_getSmtpServer'
         self._provider = None
         server = None
         port = context.getValueByName('Port')
         timeout = context.getValueByName('Timeout')
         connection = context.getValueByName('ConnectionType')
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 231, connection)
+            self._logger.logr(INFO, 40401, connection)
         try:
             if connection.upper() == 'SSL':
                 if self._debug:
-                    self._logger.logprb(INFO, self._cls, mtd, 232, timeout)
+                    self._logger.logr(INFO, 40402, timeout)
                 server = SMTP_SSL(host=host, port=port, timeout=timeout)
             else:
                 if self._debug:
-                    self._logger.logprb(INFO, self._cls, mtd, 233, timeout)
+                    self._logger.logr(INFO, 40403, timeout)
                 server = SMTP_BASE(host=host, port=port, timeout=timeout)
             if self._debug:
                 server.set_debuglevel(1)
             code, reply = server.connect(host=host, port=port)
         except SMTPConnectError as e:
-            msg = self._logger.resolveString(234, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40404, error)
+            msg = self._logger.resolveString(40404, error)
             raise ConnectException(msg, self)
         except SMTPException as e:
-            msg = self._logger.resolveString(234, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40404, error)
+            msg = self._logger.resolveString(40404, error)
             raise UnknownHostException(msg, self)
         except Exception as e:
-            msg = self._logger.resolveString(234, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40404, error)
+            msg = self._logger.resolveString(40404, error)
             raise MailException(msg, self)
         if code != 220:
-            msg = self._logger.resolveString(234, self._getReply(reply))
+            error = self._getReply(reply)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40404, error)
+            msg = self._logger.resolveString(40404, error)
             raise ConnectException(msg, self)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 235, host, port, code, self._getReply(reply))
+            self._logger.logr(INFO, 40405, host, port, code, self._getReply(reply))
         if connection.upper() == 'TLS':
             self._doStartTls(server)
         self._doAuthentication(context, server, host, port, user, password)
         return server
 
     def _doStartTls(self, server):
-        mtd = '_doStartTls'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 241)
+            self._logger.logr(INFO, 40501)
         try:
             code, reply = server.starttls()
         except SMTPException as e:
-            msg = self._logger.resolveString(242, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40502, error)
+            msg = self._logger.resolveString(40502, error)
             raise ConnectException(msg, self)
         if code != 220:
-            msg = self._logger.resolveString(242, self._getReply(reply))
+            error = self._getReply(reply)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40502, error)
+            msg = self._logger.resolveString(40502, error)
             raise ConnectException(msg, self)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 243, code, self._getReply(reply))
+            self._logger.logr(INFO, 40503, code, self._getReply(reply))
 
     def _doAuthentication(self, context, server, host, port, user, password):
         authentication = context.getValueByName('AuthenticationType')
@@ -264,36 +260,36 @@ class SmtpService(unohelper.Base,
             self._doOAuth2(server, host, port, user, password, authentication)
 
     def _doLogin(self, server, user, password, authentication):
-        mtd = '_doLogin'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 251, authentication)
+            self._logger.logr(INFO, 40601, authentication)
         try:
             code, reply = server.login(user, password)
         except SMTPException as e:
             pwd = '*' * len(password)
-            msg = self._logger.resolveString(252, user, pwd, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40602, user, pwd, error)
+            msg = self._logger.resolveString(40602, user, pwd, error)
             raise AuthenticationFailedException(msg, self)
         if code != 235:
             pwd = '*' * len(password)
-            msg = self._logger.resolveString(252, user, pwd, self._getReply(reply))
+            error = self._getReply(reply)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40602, user, pwd, error)
+            msg = self._logger.resolveString(40602, user, pwd, error)
             raise AuthenticationFailedException(msg, self)
         if self._debug:
             pwd = '*' * len(password)
-            self._logger.logprb(INFO, self._cls, mtd, 253, user, pwd, code, self._getReply(reply))
+            self._logger.logr(INFO, 40603, user, pwd, code, self._getReply(reply))
 
-    def _doOAuth2(self, server, host, port, user, password, authentication):
-        mtd = '_doOAuth2'
+    def _doOAuth2(self, server, host, port, user, _password, authentication):
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 261, authentication)
+            self._logger.logr(INFO, 40701, authentication)
         request = getRequest(self._ctx, host, user)
         if not request:
-            msg = self._logger.resolveString(262)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40702)
+            msg = self._logger.resolveString(40702)
             raise AuthenticationFailedException(msg, self)
         try:
             ex = None
@@ -304,79 +300,83 @@ class SmtpService(unohelper.Base,
             for mechanism in self._supportedmechanism:
                 if mechanism in features:
                     parameters = self._getTokenParameters(mechanism, host)
-                    callable = lambda x=None: getOAuth2TokenWithParameters(request, parameters, port)
                     for ok in (True, False):
                         try:
-                            code, reply = server.auth(mechanism, callable, initial_response_ok=ok)
+                            code, reply = server.auth(mechanism,
+                                                      lambda _=None: getOAuth2TokenWithParameters(request, parameters, port),
+                                                      initial_response_ok=ok)
                         except SMTPException as e:
                             ex = e
                             continue
                         if self._debug:
-                            self._logger.logprb(INFO, self._cls, mtd, 263, mechanism, code, self._getReply(reply))
+                            self._logger.logr(INFO, 40703, mechanism, code, self._getReply(reply))
                         return
             if ex:
-                msg = self._logger.resolveString(264, mechanism, getExceptionMessage(ex))
+                msg = self._logger.resolveString(40704, mechanism, getExceptionMessage(ex))
             else:
                 mechanisms = ', '.join(self._supportedmechanism)
-                msg = self._logger.resolveString(265, mechanisms, ', '.join(features))
+                msg = self._logger.resolveString(40705, mechanisms, ', '.join(features))
         except SMTPException as e:
-            msg = self._logger.resolveString(264, mechanism, getExceptionMessage(e))
+            msg = self._logger.resolveString(40704, mechanism, getExceptionMessage(e))
         if self._debug:
-            self._logger.logp(SEVERE, self._cls, mtd, msg)
+            self._logger.logr(SEVERE, 40706, msg)
         raise AuthenticationFailedException(msg, self)
 
     def _sendHttpMailMessage(self, message):
-        mtd = '_sendHttpMailMessage'
+        cls = self.__class__.__name__
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 271, message.Subject)
+            self._logger.logr(INFO, 40801, message.Subject)
         request = getHttpRequest(self._getProvider(), SMTP, 'Request')
         if request:
-            executeHttpRequest(self, self._logger, self._debug, self._cls, 272, self._server, message, request)
+            executeHttpRequest(self, self._logger, self._debug, cls, 40802, self._server, message, request)
             subrequest = getHttpRequest(self._getProvider(), SMTP, 'SubRequest')
             if subrequest:
-                executeHttpRequest(self, self._logger, self._debug, self._cls, 272, self._server, message, subrequest)
+                executeHttpRequest(self, self._logger, self._debug, cls, 40802, self._server, message, subrequest)
         else:
-            self._logger.logprb(SEVERE, self._cls, mtd, 274, message.Subject, self._provider)
+            self._logger.logr(SEVERE, 40804, message.Subject, self._provider)
             return
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 275, message.Subject)
+            self._logger.logr(INFO, 40805, message.Subject)
 
     def _sendSmtpMailMessage(self, message):
-        mtd = '_sendSmtpMailMessage'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 281, message.Subject)
+            self._logger.logr(INFO, 40901, message.Subject)
         recipients = self._getRecipients(message)
         try:
             refused = self._server.sendmail(message.SenderAddress, recipients, message.asString())
         except SMTPSenderRefused as e:
-            msg = self._logger.resolveString(282, message.Subject, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40902, message.Subject, error)
+            msg = self._logger.resolveString(40902, message.Subject, error)
             raise MailException(msg, self)
         except SMTPRecipientsRefused as e:
-            msg = self._logger.resolveString(282, message.Subject, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             # TODO: return SendMailMessageFailedException in place of MailException
             # TODO: error = SendMailMessageFailedException(msg, self)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40902, message.Subject, error)
+            msg = self._logger.resolveString(40902, message.Subject, error)
             raise MailException(msg, self)
         except SMTPDataError as e:
-            msg = self._logger.resolveString(282, message.Subject, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40902, message.Subject, error)
+            msg = self._logger.resolveString(40902, message.Subject, error)
             raise MailException(msg, self)
         except Exception as e:
-            msg = self._logger.resolveString(282, message.Subject, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 40902, message.Subject, error)
+            msg = self._logger.resolveString(40902, message.Subject, error)
             raise MailException(msg, self)
         else:
             if len(refused) > 0:
                 for address, result in refused.items():
                     code, reply = result
-                    self._logger.logprb(SEVERE, self._cls, mtd, 283, message.Subject, address, code, self._getReply(reply))
+                    self._logger.logr(SEVERE, 40903, message.Subject, address, code, self._getReply(reply))
             elif self._debug:
-                self._logger.logprb(INFO, self._cls, mtd, 284, message.Subject)
+                self._logger.logr(INFO, 40904, message.Subject)
 
     def _getRecipients(self, message):
         recipients = OrderedDict()
@@ -405,4 +405,3 @@ class SmtpService(unohelper.Base,
 
     def _getProvider(self):
         return self._providers.getByName(self._provider)
-

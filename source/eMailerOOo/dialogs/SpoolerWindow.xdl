@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                    ║
+║   Copyright (c) 2020-25 https://prrvchr.github.io                                  ║
+║                                                                                    ║
+║   Permission is hereby granted, free of charge, to any person obtaining            ║
+║   a copy of this software and associated documentation files (the "Software"),     ║
+║   to deal in the Software without restriction, including without limitation        ║
+║   the rights to use, copy, modify, merge, publish, distribute, sublicense,         ║
+║   and/or sell copies of the Software, and to permit persons to whom the Software   ║
+║   is furnished to do so, subject to the following conditions:                      ║
+║                                                                                    ║
+║   The above copyright notice and this permission notice shall be included in       ║
+║   all copies or substantial portions of the Software.                              ║
+║                                                                                    ║
+║   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,                  ║
+║   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES                  ║
+║   OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.        ║
+║   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY             ║
+║   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,             ║
+║   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE       ║
+║   OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                    ║
+║                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+-->
+<dlg:window xmlns:dlg="http://openoffice.org/2000/dialog" xmlns:script="http://openoffice.org/2000/script" dlg:id="SpoolerWindow" dlg:page="1" dlg:left="0" dlg:top="0" dlg:width="395" dlg:height="175" dlg:help-text="&amp;SpoolerWindow.HelpText" dlg:closeable="true" dlg:moveable="true" dlg:title="&amp;SpoolerWindow.Title" dlg:withtitlebar="false">
+  <dlg:bulletinboard>
+    <dlg:button dlg:id="CommandButton1" dlg:tab-index="0" dlg:disabled="true" dlg:left="5" dlg:top="5" dlg:width="45" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton1.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton1.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:ViewEML" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton2" dlg:tab-index="1" dlg:disabled="true" dlg:left="55" dlg:top="5" dlg:width="45" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton2.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton2.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:ClientView" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton3" dlg:tab-index="2" dlg:disabled="true" dlg:left="105" dlg:top="5" dlg:width="45" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton3.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton3.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:WebView" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton4" dlg:tab-index="3" dlg:disabled="true" dlg:left="245" dlg:top="5" dlg:width="45" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton4.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton4.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:Resubmit" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton5" dlg:tab-index="4" dlg:disabled="false" dlg:left="295" dlg:top="5" dlg:width="45" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton5.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton5.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:Add" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton6" dlg:tab-index="5" dlg:disabled="true" dlg:left="345" dlg:top="5" dlg:width="45" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton6.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton6.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:Remove" script:language="UNO"/>
+    </dlg:button>
+    <dlg:titledbox dlg:id="FrameControl1" dlg:tab-index="6" dlg:page="2" dlg:left="4" dlg:top="25" dlg:width="385" dlg:height="125" dlg:help-text="&amp;SpoolerWindow.FrameControl1.HelpText">
+      <dlg:title dlg:value="&amp;SpoolerWindow.FrameControl1.Label"/>
+    </dlg:titledbox>
+    <dlg:button dlg:id="CommandButton7" dlg:tab-index="7" dlg:disabled="true" dlg:left="5" dlg:top="155" dlg:width="50" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton7.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton7.Label.0" dlg:toggled="1">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:ToggleSpooler" script:language="UNO"/>
+    </dlg:button>
+    <dlg:text dlg:style-id="0" dlg:id="Label1" dlg:tab-index="8" dlg:left="80" dlg:top="155" dlg:width="60" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.Label1.HelpText" dlg:value="&amp;SpoolerWindow.Label1.Label" dlg:valign="center"/>
+    <dlg:button dlg:id="CommandButton8" dlg:tab-index="9" dlg:left="175" dlg:top="155" dlg:width="50" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton8.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton8.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:ViewSpooler" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton9" dlg:tab-index="10" dlg:left="230" dlg:top="155" dlg:width="50" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton9.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton9.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:ViewMailer" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton10" dlg:tab-index="11" dlg:disabled="true" dlg:left="285" dlg:top="155" dlg:width="50" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton10.HelpText" dlg:value="&amp;SpoolerWindow.CommandButton10.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:ShowController" script:language="UNO"/>
+    </dlg:button>
+    <dlg:button dlg:id="CommandButton11" dlg:tab-index="12" dlg:disabled="true" dlg:left="340" dlg:top="155" dlg:width="50" dlg:height="15" dlg:help-text="&amp;SpoolerWindow.CommandButton11.HelpText" dlg:default="true" dlg:value="&amp;SpoolerWindow.CommandButton11.Label">
+      <script:event script:event-name="on-performaction" script:macro-name="vnd.sun.star.UNO:CloseSpooler" script:language="UNO"/>
+    </dlg:button>
+
+  </dlg:bulletinboard>
+</dlg:window>

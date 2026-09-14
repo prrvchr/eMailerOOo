@@ -27,8 +27,9 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
 import unohelper
+
+from com.sun.star.io import ConnectException
 
 from com.sun.star.logging.LogLevel import INFO
 from com.sun.star.logging.LogLevel import SEVERE
@@ -44,7 +45,7 @@ from com.sun.star.io import AlreadyConnectedException
 from com.sun.star.io import NotConnectedException
 
 from com.sun.star.mail import MailException
-from com.sun.star.mail import XImapService
+from com.sun.star.mail import XImapService  # noqa
 
 from .helper import getHttpProvider
 from .helper import getHttpServer
@@ -52,11 +53,11 @@ from .helper import getHttpRequest
 from .helper import getOAuth2TokenWithParameters
 from .helper import executeHttpRequest
 
-from ..oauth20 import getRequest
+from ..oauth20.oauth2tool import getRequest
 
-from ..unotool import getConfiguration
-from ..unotool import getExceptionMessage
-from ..unotool import hasInterface
+from ..unotool.helper import getConfiguration
+from ..unotool.helper import getExceptionMessage
+from ..unotool.helper import hasInterface
 
 from ..configuration import g_identifier
 
@@ -65,22 +66,20 @@ from imapclient.imapclient import SENT
 from imapclient.exceptions import IMAPClientError
 
 from email.base64mime import body_encode as encode_base64
-import traceback
 
 
 class ImapService(unohelper.Base,
                   XImapService):
     def __init__(self, ctx, logger, providers, debug):
-        mtd = '__init__'
         self._cls = 'ImapService'
         self._ctx = ctx
         if debug:
-            logger.logprb(INFO, self._cls, mtd, 301)
+            logger.logr(INFO, 50101)
         self._providers = providers
         self._listeners = []
-        self._supportedconnection =     ('Insecure', 'SSL', 'TLS')
+        self._supportedconnection = ('Insecure', 'SSL', 'TLS')
         self._supportedauthentication = ('None', 'Login', 'OAuth2')
-        self._supportedmechanism =      ('OAUTHBEARER', 'XOAUTH2')
+        self._supportedmechanism = ('OAUTHBEARER', 'XOAUTH2')
         self._mechanism = 'AUTH='
         self._server = None
         self._context = None
@@ -90,7 +89,7 @@ class ImapService(unohelper.Base,
         self._logger = logger
         self._debug = debug
         if debug:
-            logger.logprb(INFO, self._cls, mtd, 302)
+            logger.logr(INFO, 50102)
 
 # XMailService interface implementation
     def addConnectionListener(self, listener):
@@ -112,9 +111,8 @@ class ImapService(unohelper.Base,
         return self._context
 
     def connect(self, context, authenticator):
-        mtd = 'connect'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 311)
+            self._logger.logr(INFO, 50201)
         if self.isConnected():
             raise AlreadyConnectedException()
         if not hasInterface(context, 'com.sun.star.uno.XCurrentContext'):
@@ -127,13 +125,12 @@ class ImapService(unohelper.Base,
         for listener in self._listeners:
             listener.connected(notify)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 312)
+            self._logger.logr(INFO, 50202)
 
     def disconnect(self):
-        mtd = 'disconnect'
         if self.isConnected():
             if self._debug:
-                self._logger.logprb(INFO, self._cls, mtd, 391)
+                self._logger.logr(INFO, 51001)
             if self._isImapServer():
                 self._server.logout()
             self._server = None
@@ -142,7 +139,7 @@ class ImapService(unohelper.Base,
             for listener in self._listeners:
                 listener.disconnected(notify)
             if self._debug:
-                self._logger.logprb(INFO, self._cls, mtd, 392)
+                self._logger.logr(INFO, 51002)
 
     def isConnected(self):
         return self._server is not None
@@ -180,58 +177,57 @@ class ImapService(unohelper.Base,
         return self._provider is None
 
     def _getHttpServer(self, provider, url, host, user):
-        mtd = '_getHttpServer'
         self._provider = provider
         server = getHttpServer(self._ctx, url, host, user)
         if server is None:
-            msg = self._logger.resolveString(321, user)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 50301, user)
+            msg = self._logger.resolveString(50301, user)
             raise AuthenticationFailedException(msg, self)
         return server
 
     def _getImapServer(self, context, host, user, password):
-        mtd = '_getImapServer'
         self._provider = None
         port = context.getValueByName('Port')
         timeout = context.getValueByName('Timeout')
         connection = context.getValueByName('ConnectionType')
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 331, connection)
+            self._logger.logr(INFO, 50401, connection)
         try:
             if connection.upper() == 'SSL':
                 if self._debug:
-                    self._logger.logprb(INFO, self._cls, mtd, 332, timeout)
+                    self._logger.logr(INFO, 50402, timeout)
                 server = IMAPClient(host, port=port, ssl=True, timeout=timeout)
             else:
                 if self._debug:
-                    self._logger.logprb(INFO, self._cls, mtd, 333, timeout)
+                    self._logger.logr(INFO, 50403, timeout)
                 server = IMAPClient(host, port=port, ssl=False, timeout=timeout)
         except IMAPClientError as e:
-            msg = self._logger.resolveString(334, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 50404, error)
+            msg = self._logger.resolveString(50404, error)
             raise ConnectException(msg, self)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 335, host, port)
+            self._logger.logr(INFO, 50405, host, port)
         if connection.upper() == 'TLS':
             self._doStartTls(server)
         self._doAuthentication(context, server, host, port, user, password)
         return server
 
     def _doStartTls(self, server):
-        mtd = '_doStartTls'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 341)
+            self._logger.logr(INFO, 50501)
         try:
             server.starttls()
         except IMAPClientError as e:
-            msg = self._logger.resolveString(342, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 50502, error)
+            msg = self._logger.resolveString(50502, error)
             raise ConnectException(msg, self)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 343)
+            self._logger.logr(INFO, 50503)
 
     def _doAuthentication(self, context, server, host, port, user, password):
         authentication = context.getValueByName('AuthenticationType')
@@ -244,30 +240,29 @@ class ImapService(unohelper.Base,
             self._doOAuth2(server, host, port, user, authentication)
 
     def _doLogin(self, server, user, password, authentication):
-        mtd = '_doLogin'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 351, authentication)
+            self._logger.logr(INFO, 50601, authentication)
         try:
             code = server.login(user, password)
         except IMAPClientError as e:
             pwd = '*' * len(password)
-            msg = self._logger.resolveString(352, user, pwd, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 50602, user, pwd, error)
+            msg = self._logger.resolveString(50602, user, pwd, error)
             raise AuthenticationFailedException(msg, self)
         if self._debug:
             pwd = '*' * len(password)
-            self._logger.logprb(INFO, self._cls, mtd, 353, user, pwd, self._getReply(code))
+            self._logger.logr(INFO, 50603, user, pwd, self._getReply(code))
 
     def _doOAuth2(self, server, host, port, user, authentication):
-        mtd = '_doOAuth2'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 361, authentication)
+            self._logger.logr(INFO, 50701, authentication)
         request = getRequest(self._ctx, host, user)
         if not request:
-            msg = self._logger.resolveString(362)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 50702)
+            msg = self._logger.resolveString(50702)
             raise AuthenticationFailedException(msg, self)
         try:
             ex = None
@@ -278,25 +273,24 @@ class ImapService(unohelper.Base,
                 if mechanism in features:
                     parameters = self._getTokenParameters(mechanism, host)
                     token = getOAuth2TokenWithParameters(request, parameters, port)
-                    callable = lambda x: encode_base64(token.encode(), eol='')
-                    #callable = lambda x: token
                     try:
-                        code = server.sasl_login(mechanism, callable)
+                        code = server.sasl_login(mechanism,
+                                                 lambda _: encode_base64(token.encode(), eol=''))
                     except IMAPClientError as e:
                         ex = e
                         continue
                     if self._debug:
-                        self._logger.logprb(INFO, self._cls, mtd, 363, mechanism, self._getReply(code))
+                        self._logger.logr(INFO, 50703, mechanism, self._getReply(code))
                     return
             if ex:
-                msg = self._logger.resolveString(364, mechanism, getExceptionMessage(ex))
+                msg = self._logger.resolveString(50704, mechanism, getExceptionMessage(ex))
             else:
                 mechanisms = ', '.join(self._supportedmechanism)
-                msg = self._logger.resolveString(365, mechanisms, ', '.join(features))
+                msg = self._logger.resolveString(50705, mechanisms, ', '.join(features))
         except IMAPClientError as e:
-            msg = self._logger.resolveString(364, mechanism, getExceptionMessage(e))
+            msg = self._logger.resolveString(50704, mechanism, getExceptionMessage(e))
         if self._debug:
-            self._logger.logp(SEVERE, self._cls, mtd, msg)
+            self._logger.logr(SEVERE, 50706, msg)
         raise AuthenticationFailedException(msg, self)
 
     def _getImapSentFolder(self):
@@ -318,34 +312,35 @@ class ImapService(unohelper.Base,
             find = True
         return find
 
-    def _uploadHttpMessage(self, folder, message):
-        mtd = '_uploadHttpMessage'
+    def _uploadHttpMessage(self, _folder, message):
+        cls = self.__class__.__name__
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 371, message.Subject)
+            self._logger.logr(INFO, 50801, message.Subject)
         request = getHttpRequest(self._getProvider(), IMAP, 'Request')
         if request:
-            executeHttpRequest(self, self._logger, self._debug, self._cls, 372, self._server, message, request)
+            executeHttpRequest(self, self._logger, self._debug, cls, 50802, self._server, message, request)
             subrequest = getHttpRequest(self._getProvider(), IMAP, 'SubRequest')
             if subrequest:
-                executeHttpRequest(self, self._logger, self._debug, self._cls, 372, self._server, message, subrequest)
+                executeHttpRequest(self, self._logger, self._debug, cls, 50802, self._server, message, subrequest)
         else:
-            self._logger.logprb(SEVERE, self._cls, mtd, 374, message.Subject, self._provider)
+            self._logger.logr(SEVERE, 50804, message.Subject, self._provider)
             return
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 375, message.Subject)
+            self._logger.logr(INFO, 50805, message.Subject)
 
     def _uploadImapMessage(self, folder, message):
-        mtd = '_uploadImapMessage'
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 381, message.Subject)
+            self._logger.logr(INFO, 50901, message.Subject)
         try:
             code = self._server.append(folder, message.asString())
         except IMAPClientError as e:
-            msg = self._logger.resolveString(382, message.Subject, getExceptionMessage(e))
+            error = getExceptionMessage(e)
             if self._debug:
-                self._logger.logp(SEVERE, self._cls, mtd, msg)
+                self._logger.logr(SEVERE, 50902, message.Subject, error)
+            msg = self._logger.resolveString(50902, message.Subject, error)
+            raise MailException(msg, self)
         if self._debug:
-            self._logger.logprb(INFO, self._cls, mtd, 383, message.Subject, self._getReply(code))
+            self._logger.logr(INFO, 50903, message.Subject, self._getReply(code))
 
     def _getReply(self, reply):
         if isinstance(reply, bytes):
@@ -362,4 +357,3 @@ class ImapService(unohelper.Base,
 
     def _getProvider(self):
         return self._providers.getByName(self._provider)
-

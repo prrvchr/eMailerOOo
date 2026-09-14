@@ -27,8 +27,6 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
-
 from com.sun.star.logging.LogLevel import INFO
 from com.sun.star.logging.LogLevel import SEVERE
 
@@ -36,32 +34,17 @@ from com.sun.star.uno import Exception as UnoException
 
 from com.sun.star.mail import MailException
 
-from ..unotool import getConfiguration
-from ..unotool import getNamedValueSet
-from ..unotool import hasInterface
+from ..unotool.helper import getNamedValueSet
+from ..unotool.helper import hasInterface
 
 from ..mailerlib import CustomMessage
 
-from ..oauth20 import CustomParser
+from ..oauth20.oauth2lib import CustomParser
 
-from ..oauth20 import getParserItems
-from ..oauth20 import getRequest
-from ..oauth20 import getResponseResults
-from ..oauth20 import setResquestParameter
-
-from ..oauth20 import g_checkSetup
-
-from ..configuration import g_chunk
-from ..configuration import g_identifier
-
-from string import Template
-
-try:
-    import ijson
-except Exception as e:
-    g_checkSetup = True
-
-import traceback
+from ..oauth20.oauth2tool import getParserItems
+from ..oauth20.oauth2tool import getRequest
+from ..oauth20.oauth2tool import getResponseResults
+from ..oauth20.oauth2tool import setResquestParameter
 
 
 def getHttpProvider(providers, name):
@@ -73,9 +56,11 @@ def getHttpProvider(providers, name):
         url = providers.getByName(name).getByName('Url')
     return provider, url
 
+
 def getHttpServer(ctx, url, servername, username):
     server = url if url else servername
     return getRequest(ctx, server, username)
+
 
 def getHttpRequest(provider, server, request):
     if provider.hasByName(server.value):
@@ -84,8 +69,8 @@ def getHttpRequest(provider, server, request):
             return service.getByName(request)
     return None
 
+
 def executeHttpRequest(source, logger, debug, cls, code, server, message, request):
-    mtd = 'executeHttpRequest'
     name = request.getByName('Name')
     parameter = server.getRequestParameter(name)
     arguments = CustomMessage(logger, cls, message, request)
@@ -94,9 +79,9 @@ def executeHttpRequest(source, logger, debug, cls, code, server, message, reques
         response = server.execute(parameter)
         response.raiseForStatus()
     except UnoException as e:
-        msg = logger.resolveString(code, message.Subject, e.Message)
         if debug:
-            logger.logp(SEVERE, cls, mtd, msg)
+            logger.logr(SEVERE, code, message.Subject, e.Message)
+        msg = logger.resolveString(code, message.Subject, e.Message)
         raise MailException(msg, source)
     if response.Ok:
         parser = CustomParser(*getParserItems(request))
@@ -106,10 +91,10 @@ def executeHttpRequest(source, logger, debug, cls, code, server, message, reques
             interface = 'com.sun.star.mail.XMailMessage2'
             if hasInterface(message, interface):
                 for name, value in results.items():
-                    logger.logprb(INFO, cls, mtd, code + 1, name, value)
+                    logger.logr(INFO, code + 1, name, value)
                     message.setHeader(name, value)
     response.close()
 
+
 def getOAuth2TokenWithParameters(request, parameters, port):
     return request.getTokenWithParameters(parameters, getNamedValueSet({'Port': port}))
-

@@ -27,22 +27,20 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
 import unohelper
-
-from com.sun.star.logging.LogLevel import SEVERE
 
 from com.sun.star.lang import XServiceInfo
 from com.sun.star.awt import XContainerWindowEventHandler
 
-from emailer import OptionsManager
+from emailer.options.optionsmanager import OptionsManager
 
-from emailer import getLogger
+from emailer.logger.decorator import log_exception
 
-from emailer import g_identifier
-from emailer import g_defaultlog
+from emailer.logger.helper import getLogger
 
-import traceback
+from emailer.configuration import g_basename
+from emailer.configuration import g_defaultlog
+
 
 # pythonloader looks for a static g_ImplementationHelper variable
 g_ImplementationHelper = unohelper.ImplementationHelper()
@@ -56,49 +54,53 @@ class OptionsHandler(unohelper.Base,
     def __init__(self, ctx):
         self._ctx = ctx
         self._manager = None
-        self._logger = getLogger(ctx, g_defaultlog)
+        self._logger = getLogger(ctx, g_defaultlog, g_basename)
 
     # XContainerWindowEventHandler
+    @log_exception(10101, default=False)
     def callHandlerMethod(self, window, event, method):
-        try:
-            handled = False
-            if method == 'external_event':
-                if event == 'initialize':
-                    self._manager = OptionsManager(self._ctx, self._logger, window)
-                    handled = True
-                elif event == 'ok':
-                    self._manager.saveSetting()
-                    handled = True
-                elif event == 'back':
-                    self._manager.loadSetting()
-                    handled = True
-            elif method == 'ShowIspdb':
-                self._manager.showIspdb()
+        handled = False
+        if method == 'external_event':
+            if event == 'initialize':
+                self._manager = OptionsManager(self._ctx, window, self._logger)
                 handled = True
-            elif method == 'ShowSpooler':
-                self._manager.showSpooler()
+            elif event == 'ok':
+                self._manager.saveSetting()
                 handled = True
-            elif method == 'ShowDataBase':
-                self._manager.showDataBase()
+            elif event == 'back':
+                self._manager.loadSetting()
                 handled = True
-            return handled
-        except Exception as e:
-            print("OptionsHandler.callHandlerMethod() ERROR: %s" % traceback.format_exc())
-            self._logger.logprb(SEVERE, 'OptionsHandler', 'callHandlerMethod', 141, e, traceback.format_exc())
+        elif method == 'ShowIspdb':
+            self._manager.showIspdb()
+            handled = True
+        elif method == 'ShowSpooler':
+            self._manager.showSpooler()
+            handled = True
+        elif method == 'ShowController':
+            self._manager.showController()
+            handled = True
+        elif method == 'ShowDataBase':
+            self._manager.showDataBase()
+            handled = True
+        return handled
 
         def getSupportedMethodNames(self):
             return ('external_event',
                     'ShowIspdb',
                     'ShowSpooler',
+                    'ShowController',
                     'ShowDataBase')
 
     # XServiceInfo
     def supportsService(self, service):
         return g_ImplementationHelper.supportsService(g_ImplementationName, service)
+
     def getImplementationName(self):
         return g_ImplementationName
+
     def getSupportedServiceNames(self):
         return g_ImplementationHelper.getSupportedServiceNames(g_ImplementationName)
+
 
 g_ImplementationHelper.addImplementation(OptionsHandler,                  # UNO object class
                                          g_ImplementationName,            # Implementation name

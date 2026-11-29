@@ -35,13 +35,13 @@ from com.sun.star.logging.LogLevel import SEVERE
 
 from ..logwrapper import LogWrapper
 
+from ..helper import getLoggerContent
 from ..helper import getLoggerUrl
 
 from ...setup.task.helper import isLinuxDistribution
 from ...setup.task.helper import parseRequirements
 
 from ...unotool import getConfiguration
-from ...unotool import getStreamSequence
 from ...unotool import getPathSubstitution
 from ...unotool import getResourceLocation
 from ...unotool import getSimpleFile
@@ -76,7 +76,7 @@ class LogModel():
 
     def getLoggerData(self):
         if self._url and self._sf.exists(self._url):
-            return self._roller, getStreamSequence(self._sf.openFileRead(self._url)).value.decode('utf-8')
+            return self._roller, getLoggerContent(self._sf, self._url)
         return self._roller, ''
 
     def getTitle(self):

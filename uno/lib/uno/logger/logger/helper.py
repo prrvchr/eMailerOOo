@@ -33,6 +33,7 @@ from ..unotool import executeDesktopDispatch
 from ..unotool import getConfiguration
 from ..unotool import getPathSubstitution
 from ..unotool import getResourceLocation
+from ..unotool import getStreamSequence
 
 from ..config.configuration import g_folderlog
 from ..config.configuration import g_roller
@@ -53,6 +54,10 @@ def getAvailableLoggers(settings, identifier):
 def showLogger(ctx, listener=None, /, **kwargs):  # noqa
     url = f'vnd.sun.star.job:service={g_identifier}.Logger'
     executeDesktopDispatch(ctx, url, listener, **kwargs)
+
+
+def getLoggerContent(sf, url):
+    return getStreamSequence(sf.openFileRead(url)).value.decode('utf-8')
 
 
 def getLoggerUrl(ctx, name):

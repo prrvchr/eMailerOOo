@@ -76,6 +76,7 @@ class RollerHandler(BaseHandler,
         if url:
             path = getResourceLocation(self._ctx, g_identifier, g_folderlog)
             self._url = url.replace('$(userurl)', path)
+            self._initLog()
 
     # XLogHandler
     @BaseHandler.Encoding.setter  # noqa
@@ -90,12 +91,6 @@ class RollerHandler(BaseHandler,
             return True
         return False
 
-    def clearLogger(self):
-        if self._url:
-            with self._lock:
-                if self._sf.exists(self._url):
-                    self._sf.kill(self._url)
-
     # XServiceInfo
     def supportsService(self, service):
         return service in self.getSupportedServiceNames()
@@ -107,9 +102,12 @@ class RollerHandler(BaseHandler,
         raise NotImplementedError
 
     # Private methods
-    def _publishRecord(self, record):
-        if not self._sf.exists(self._url):
+    def _initLog(self):
+        if self._url and not self._sf.exists(self._url):
             self._publishMessage(self._formatter.getHead())
+
+    def _publishRecord(self, record):
+        self._initLog()
         self._publishMessage(self._formatter.format(record))
 
     def _publishMessage(self, msg):

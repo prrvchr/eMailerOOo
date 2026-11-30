@@ -93,16 +93,6 @@ class LogWrapper():
     def removeModifyListener(self, listener):
         self._logger.removeModifyListener(listener)
 
-    def addRollerHandler(self, handler):
-        self._level = self.Level
-        self.Level = ALL
-        self.addLogHandler(handler)
-
-    def removeRollerHandler(self, handler):
-        self._logger.removeLogHandler(handler)
-        handler.dispose()
-        self.Level = self._level
-
     def log(self, level, message):
         self._logger.log(level, message)
 

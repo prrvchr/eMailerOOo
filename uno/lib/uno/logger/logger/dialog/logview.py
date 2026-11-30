@@ -94,6 +94,7 @@ class LogWindow():
         self._window.Model.Step = 2 if restart else 1
 
     def initLogger(self, roller, text):
+        self._length = 0
         self.enableClearLog(roller is True)
         self.enableLogInfo(roller is not None)
         control = self._getLogger()
@@ -104,7 +105,7 @@ class LogWindow():
         control = self._getLogger()
         selection = uno.createUnoStruct('com.sun.star.awt.Selection', self._length, self._length)
         control.insertText(selection, msg)
-        self._length += self._refreshLog(control, len(msg))
+        self._length = self._refreshLog(control, len(msg) + self._length)
 
     def setTitle(self, title):
         if self.isModal():

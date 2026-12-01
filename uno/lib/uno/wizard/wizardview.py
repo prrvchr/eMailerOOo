@@ -183,7 +183,6 @@ class WizardView():
         service = 'com.sun.star.awt.UnoControlRoadmapModel'
         model = self._window.Model.createInstance(service)
         model.Name = self._name
-        model.Text = title
         frame = self._getRoadmapFrame().Model
         model.PositionX = frame.PositionX + 1
         model.PositionY = frame.PositionY + 1
@@ -191,6 +190,7 @@ class WizardView():
         model.Height = frame.Height - 2
         model.Width = frame.Width - 2
         model.TabIndex = tabindex
+        model.Text = title
         return model
 
     def _getLayout(self):

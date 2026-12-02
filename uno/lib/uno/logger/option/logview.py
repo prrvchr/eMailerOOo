@@ -72,6 +72,10 @@ class LogWindow():
     def setLogger(self, logger):
         self._getLoggers().selectItem(logger, True)
 
+    def setLogLevel(self, name, level):
+        if name == self.getLogger():
+            self._getLevel().selectItemPos(level, True)
+
     def updateLoggers(self, loggers):
         self._getLoggers().Model.StringItemList = loggers
 

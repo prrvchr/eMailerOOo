@@ -29,6 +29,12 @@
 
 import uno
 
+from com.sun.star.awt import Point
+
+from com.sun.star.awt.PosSize import POSSIZE
+
+from com.sun.star.util.MeasureUnit import APPFONT
+
 from ...unotool.layout import Layout
 
 from ...unotool import getContainerWindow
@@ -44,7 +50,7 @@ from ...configuration import g_identifier
 
 
 class LogWindow():
-    def __init__(self, ctx, parent, handler, listener, name, possize, title, roller, restart):
+    def __init__(self, ctx, parent, handler, listener, name, possize, title, roller, msg, level, maxsize):
         self._ctx = ctx
         self._length = 0
         if parent:
@@ -59,16 +65,23 @@ class LogWindow():
         if parent:
             setDialogPosition(ctx, self._dialog, parent, possize)
             self._dialog.Title = title
+            self._layout = None
         else:
             # XXX: setComponent is needed if we want a StatusIndicator at the bottom
             self._frame.setComponent(self._window, None)
             self._frame.addCloseListener(listener)
             setWindowPosSize(ctx, window, self._window, possize)
-            self._window.addWindowListener(Layout(self._window, **self._getLayouts()))
+            self._layout = Layout(self._window, **self._getLayouts())
+            self._window.addWindowListener(self._layout)
             self._frame.setTitle(title)
+        self._offset = self._window.convertPointToPixel(Point(0, 20), APPFONT).Y
         self._getLogInfo().Model.Enabled = roller is not None
         self._getClearLog().Model.Enabled = roller is True
-        self.setRestart(restart)
+        self._getMaxSizeLabel().Model.Enabled = roller is True
+        self._getMaxSize().Model.Enabled = roller is True
+        self._getMaxSize().Value = maxsize if roller else 0
+        self._getLevel().selectItemPos(level, True)
+        self.setRestartMsg(msg)
         self._window.setVisible(True)
         window.setVisible(True)
 
@@ -84,14 +97,30 @@ class LogWindow():
             return getDialogPosSize(self._dialog, self._frame)
         return getWindowPosSize(self._frame.getContainerWindow())
 
+    def getLogOptions(self):
+        return self._getLevel().getSelectedItemPos(), self._getMaxSize().Value
+
 # LogWindow setter methods
     def execute(self):
         if self.isModal():
             return self._dialog.execute()
         return 0
 
-    def setRestart(self, restart):
-        self._window.Model.Step = 2 if restart else 1
+    def showOptions(self, state):
+        control = self._getLogger()
+        control.setVisible(False)
+        self._setLogPosSize(control, state)
+        self._window.Model.Step = state + 1
+        control.setVisible(True)
+        if self._layout:
+            self._layout.updateControl(control)
+        self._refreshLog(control, self._length)
+
+    def setRestartMsg(self, msg):
+        self._getRestartMsg().Text = msg
+
+    def setLogLevel(self, level):
+        self._getLevel().selectItemPos(level, True)
 
     def initLogger(self, roller, text):
         self._length = 0
@@ -131,6 +160,9 @@ class LogWindow():
             self._frame.close(True)
 
     def dispose(self):
+        if self._layout:
+            self._layout.dispose()
+            self._layout = None
         if not self.isModal():
             self._frame.setComponent(None, None)
             self._frame.getContainerWindow().dispose()
@@ -140,27 +172,40 @@ class LogWindow():
 # LogWindow private methods
     def _getLayouts(self):
         return {'controls': self._getControls(),
-                'footers': self._getFooters(),
                 'bottoms': self._getBottoms(),
-                'lefts': self._getLefts()}
+                'footers': self._getFooters(),
+                'lefts': self._getLefts(),
+                'links': self._getLinks(),
+                'rows': self._getRows()}
 
     def _getControls(self):
         yield self._getLogger()
 
-    def _getFooters(self):
-        yield self._getRestart()
-
     def _getBottoms(self):
         yield self._getCloseLog()
 
+    def _getFooters(self):
+        yield self._getRestartMsg()
+
     def _getLefts(self):
-        yield self._getLogInfo()
-        yield self._getClearLog()
+        yield self._getOptionLog()
+
+    def _getLinks(self):
+        yield self._getMaxSize(), self._getMaxSizeLabel()
+        yield self._getLevel(), self._getLevelLabel()
+
+    def _getRows(self):
+        yield self._getMaxSizeLabel(), self._getLevelLabel()
 
     def _refreshLog(self, control, length):
         selection = uno.createUnoStruct('com.sun.star.awt.Selection', length, length)
         control.setSelection(selection)
         return length
+
+    def _setLogPosSize(self, control, state):
+        pos = control.getPosSize()
+        gap = self._offset if state else -self._offset
+        control.setPosSize(pos.X, pos.Y + gap, pos.Width, pos.Height - gap, POSSIZE)
 
 # LogWindow private control methods
     def _getLogger(self):
@@ -172,8 +217,23 @@ class LogWindow():
     def _getClearLog(self):
         return self._window.getControl('CommandButton2')
 
-    def _getRestart(self):
+    def _getOptionLog(self):
+        return self._window.getControl('CommandButton3')
+
+    def _getMaxSizeLabel(self):
         return self._window.getControl('Label1')
 
+    def _getMaxSize(self):
+        return self._window.getControl('NumericField1')
+
+    def _getLevelLabel(self):
+        return self._window.getControl('Label2')
+
+    def _getLevel(self):
+        return self._window.getControl('ListBox1')
+
+    def _getRestartMsg(self):
+        return self._window.getControl('Label3')
+
     def _getCloseLog(self):
-        return self._window.getControl('CommandButton3')
+        return self._window.getControl('CommandButton4')

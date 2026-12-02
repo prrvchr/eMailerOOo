@@ -37,13 +37,15 @@ from ...logger.listener import LoggerListener
 
 from ...logger.helper import showLogger
 
+from ...unotool.changelistener import ChangesListener
+
 from contextlib import contextmanager
 
 
 class LogManager():
     def __init__(self, ctx, window):
         self._ctx = ctx
-        self._model = LogModel(ctx, LoggerListener(self.updateLoggers))
+        self._model = LogModel(ctx, ChangesListener(self.configChanged), LoggerListener(self.updateLoggers))
         self._view = LogWindow(ctx, window, WindowHandler(self))
         self._update = True
 
@@ -72,6 +74,17 @@ class LogManager():
 
     def saveSetting(self):
         return self._model.saveSetting()
+
+    # LogManager setter methods called by ChangeListener
+    def configChanged(self, event):
+        if self._model.disposed:
+            return
+        for change in event.Changes:
+            accessor = change.Accessor
+            if self._model.isLoggerNode(accessor):
+                with self._noUpdate():
+                    self._view.setLogLevel(*self._model.getLogLevel(accessor, change.Element))
+                    break
 
     # LogManager setter methods called by LoggerListener
     def updateLoggers(self):

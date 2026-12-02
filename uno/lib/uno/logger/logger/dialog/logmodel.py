@@ -38,6 +38,7 @@ from ..loggerpool import LoggerPool
 from ..logwrapper import LogWrapper
 
 from ..helper import getLoggerContent
+from ..helper import getLogLevels
 from ..helper import getLoggerUrl
 
 from ...setup.task.helper import isLinuxDistribution
@@ -47,9 +48,12 @@ from ...unotool import getConfiguration
 from ...unotool import getPathSubstitution
 from ...unotool import getResourceLocation
 from ...unotool import getSimpleFile
+from ...unotool import getStringResource
 
+from ...config.configuration import g_dialog
 from ...config.configuration import g_requirements
 
+from ...configuration import g_extension
 from ...configuration import g_identifier
 
 from importlib import metadata
@@ -68,17 +72,37 @@ class LogModel():
         self._config = getConfiguration(ctx, g_identifier, True)
         self._logger = LogWrapper(ctx, basename='Logger', logger=logger)
         path = f'/org.openoffice.Office.Logging/Settings/{logger.Name}'
-        self._logconfig = getConfiguration(ctx, path)
+        self._logconfig = getConfiguration(ctx, path, True)
         self._logconfig.addChangesListener(listener)
         self._listener = listener
         self._url, self._roller = getLoggerUrl(ctx, logger.Name)
+        self._resolver = getStringResource(ctx, g_identifier, g_dialog, 'LogWindow')
+        self._resources = {'RestartMsg': 'LogWindow.Label3.Label.1'}
+
+    @property
+    def _level(self):
+        return getLogLevels().index(self._logconfig.LogLevel)
+
+    @property
+    def _maxsize(self):
+        maxsize = 0
+        if self._logconfig.hasByName('HandlerSettings'):
+            config = self._logconfig.getByName('HandlerSettings')
+            if config.hasByName('MaxSize'):
+                maxsize = config.getByName('MaxSize')
+        return maxsize
 
 # Public getter method
     def getViewData(self):
-        return self._getLogPosSize(), self.getTitle(), self._roller, self.isLoggerRestart()
+        return self._getLogPosSize(), self.getTitle(), self._roller, self.getRestartMsg(), self._level, self._maxsize
 
-    def isLoggerRestart(self):
-        return LoggerPool(self._ctx).isLoggerRestart(self._logger.Name)
+    def getRestartMsg(self):
+        if LoggerPool(self._ctx).isLoggerRestart(self._logger.Name):
+            return self._getRestartMsg()
+        return ''
+
+    def getLogLevel(self, level):
+        return getLogLevels().index(level)
 
     def getLoggerData(self):
         if self._url and self._sf.exists(self._url):
@@ -86,12 +110,22 @@ class LogModel():
         return self._roller, ''
 
     def getTitle(self):
-        url = self._url if self._url else "no Logger"
-        return f'{self._name} - {url}'
+        return f'{g_extension} - {self._name}'
 
 # Public setter method
-    def refreshUrl(self):
-        self._url, self._roller = getLoggerUrl(self._ctx, self._name)
+    def saveOptions(self, level, maxsize):
+        if level != self._level:
+            self._logconfig.LogLevel = getLogLevels()[level]
+            self._logger.Level = level
+        if maxsize != self._maxsize:
+            if self._logconfig.hasByName('HandlerSettings'):
+                config = self._logconfig.getByName('HandlerSettings')
+                if config.hasByName('MaxSize'):
+                    config.replaceByName('MaxSize', maxsize)
+                else:
+                    config.insertByName('MaxSize', maxsize)
+        if self._logconfig.hasPendingChanges():
+            self._logconfig.commitChanges()
 
     def clearLogger(self):
         if self._roller and self._url and self._sf.exists(self._url):
@@ -114,7 +148,8 @@ class LogModel():
             node = loggers.createInstance()
             loggers.insertByName(self._name, node)
         uno.invoke(node, 'replaceByName', ('LogPosSize', value))
-        self._config.commitChanges()
+        if self._config.hasPendingChanges():
+            self._config.commitChanges()
 
     def logInfos(self, level, cls, mtd):
         self._logger.logprb(level, cls, mtd, 121, sys.version)
@@ -133,6 +168,10 @@ class LogModel():
             self._logRequirements(level, cls, mtd, url)
 
 # Private setter method
+    def _getRestartMsg(self):
+        resource = self._resources.get('RestartMsg')
+        return self._resolver.resolveString(resource)
+
     def _logRequirements(self, default, cls, mtd, url):
         info = sys.version_info
         ver = '%s.%s.%s' % (info.major, info.minor, info.micro)

@@ -67,7 +67,10 @@ class LogManager():
             return
         for change in event.Changes:
             if change.Accessor == 'DefaultHandler':
-                self._view.setRestart(self._model.isLoggerRestart())
+                self._view.setRestartMsg(self._model.getRestartMsg())
+                break
+            if change.Accessor == 'LogLevel':
+                self._view.setLogLevel(self._model.getLogLevel(change.Element))
                 break
 
 # XCloseListener
@@ -87,6 +90,11 @@ class LogManager():
         self._model.clearLogger()
         self._view.initLogger(*self._model.getLoggerData())
         self._handler.setHead()
+
+    def showOptions(self, state):
+        if not state:
+            self._model.saveOptions(*self._view.getLogOptions())
+        self._view.showOptions(state)
 
     def closeLog(self):
         self._disposed = True

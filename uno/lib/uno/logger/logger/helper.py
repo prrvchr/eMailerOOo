@@ -27,6 +27,16 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
+
+from com.sun.star.logging.LogLevel import SEVERE
+from com.sun.star.logging.LogLevel import WARNING
+from com.sun.star.logging.LogLevel import INFO
+from com.sun.star.logging.LogLevel import CONFIG
+from com.sun.star.logging.LogLevel import FINE
+from com.sun.star.logging.LogLevel import FINER
+from com.sun.star.logging.LogLevel import FINEST
+from com.sun.star.logging.LogLevel import ALL
+
 from .logwrapper import LogWrapper
 
 from ..unotool import executeDesktopDispatch
@@ -84,3 +94,14 @@ def getLoggerHandlerUrl(ctx, logger, name):
 def getRollerHandlerUrl(ctx, name):
     path = '%s/%s.log' % (g_folderlog, name)
     return getResourceLocation(ctx, g_identifier, path)
+
+
+def getLogLevels():
+    return (SEVERE,
+            WARNING,
+            INFO,
+            CONFIG,
+            FINE,
+            FINER,
+            FINEST,
+            ALL)

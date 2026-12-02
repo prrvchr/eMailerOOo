@@ -42,7 +42,7 @@ class WindowHandler(unohelper.Base,
         self._manager = manager
 
     # XContainerWindowEventHandler
-    def callHandlerMethod(self, _dialog, _event, method):
+    def callHandlerMethod(self, _dialog, event, method):
         try:
             handled = False
             if method == 'LogInfos':
@@ -50,6 +50,9 @@ class WindowHandler(unohelper.Base,
                 handled = True
             elif method == 'ClearLog':
                 self._manager.clearLog()
+                handled = True
+            elif method == 'ShowOptions':
+                self._manager.showOptions(event.Source.Model.State)
                 handled = True
             elif method == 'CloseLog':
                 self._manager.closeLog()
@@ -61,6 +64,7 @@ class WindowHandler(unohelper.Base,
     def getSupportedMethodNames(self):
         return ('LogInfos',
                 'ClearLog',
+                'ShowOptions',
                 'CloseLog')
 
 

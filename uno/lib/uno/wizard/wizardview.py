@@ -42,11 +42,11 @@ from ..unotool.layout import Layout
 
 from ..unotool.sublayout import SubLayout
 
-from ..unotool import getContainerWindow
-from ..unotool import getDialog
-from ..unotool import getParentWindow
-from ..unotool import setWindowPosSize
-from ..unotool import getTopWindow
+from ..unotool.helper import getContainerWindow
+from ..unotool.helper import getDialog
+from ..unotool.helper import getParentWindow
+from ..unotool.helper import setWindowPosSize
+from ..unotool.helper import getTopWindow
 
 from ..configuration import g_identifier
 

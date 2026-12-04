@@ -27,33 +27,31 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-from com.sun.star.logging.LogLevel import INFO
-
 from .logmodel import LogModel
 
-from .logview import LogWindow
+from .logview import LogView
 
 from .loghandler import CloseListener
 
-from .loghandler import WindowHandler
+from .loghandler import LogHandler
 
 from ..loghandler import ViewHandler
 
 from ...unotool.changelistener import ChangesListener
 
-from ...unotool import notifyDispatch
+from ...unotool.helper import notifyDispatch
 
 
 class LogManager():
-    def __init__(self, ctx, source, logger, parent=None, name=None, dispatch=None):
+    def __init__(self, ctx, source, logger, name=None, dispatch=None):
         self._ctx = ctx
         self._source = source
         self._disposed = False
         self._dispatch = dispatch
         self._model = LogModel(ctx, ChangesListener(self.configChanged), logger)
         self._listener = CloseListener(self)
-        self._view = LogWindow(ctx, parent, WindowHandler(self), self._listener, name, *self._model.getViewData())
-        self._view.initLogger(*self._model.getLoggerData())
+        self._view = LogView(ctx, LogHandler(self), self._listener, name, *self._model.getInitData())
+        self._view.initLogger(self._model.getLoggerData())
         self._handler = ViewHandler(ctx, self.publish)
         logger.addLogHandler(self._handler)
 
@@ -67,10 +65,11 @@ class LogManager():
             return
         for change in event.Changes:
             if change.Accessor == 'DefaultHandler':
-                self._view.setRestartMsg(self._model.getRestartMsg())
+                self._view.initOption(*self._model.changeDefaultHandler(change.Element))
+                self._view.initLogger(self._model.getLoggerData())
                 break
             if change.Accessor == 'LogLevel':
-                self._view.setLogLevel(self._model.getLogLevel(change.Element))
+                self._view.initOption(*self._model.changeLogLevel())
                 break
 
 # XCloseListener
@@ -84,15 +83,15 @@ class LogManager():
         self._view.dispose()
 
     def logInfos(self):
-        self._model.logInfos(INFO, 'LogManager', 'logInfos')
+        self._model.logInfos('LogManager', 'logInfos')
 
     def clearLog(self):
         self._model.clearLogger()
-        self._view.initLogger(*self._model.getLoggerData())
+        self._view.initLogger(self._model.getLoggerData())
         self._handler.setHead()
 
     def showOptions(self, state):
-        if not state:
+        if not state and self._model.isRoller():
             self._model.saveOptions(*self._view.getLogOptions())
         self._view.showOptions(state)
 
@@ -101,9 +100,7 @@ class LogManager():
         self._close()
 
     def _close(self):
-        if self._view.isModal():
-            self._dispose()
-        self._view.close(True)
+        self._view.close()
 
     def _dispose(self):
         self._view.enableButtons(False)

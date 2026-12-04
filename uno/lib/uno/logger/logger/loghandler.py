@@ -37,8 +37,8 @@ from com.sun.star.awt import XCallback
 
 from com.sun.star.logging import XLogHandler
 
-from ..unotool import createService
-from ..unotool import getCallBack
+from ..unotool.helper import createService
+from ..unotool.helper import getCallBack
 
 from threading import Lock
 from threading import Timer

@@ -31,8 +31,8 @@ from com.sun.star.logging.LogLevel import ALL
 
 from .loggerpool import LoggerPool
 
-from ..unotool import getResourceLocation
-from ..unotool import getStringResourceWithLocation
+from ..unotool.helper import getResourceLocation
+from ..unotool.helper import getStringResourceWithLocation
 
 from ..config.configuration import g_resource
 

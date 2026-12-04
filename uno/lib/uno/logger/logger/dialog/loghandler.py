@@ -36,8 +36,8 @@ from com.sun.star.util import XCloseListener
 import traceback
 
 
-class WindowHandler(unohelper.Base,
-                    XContainerWindowEventHandler):
+class LogHandler(unohelper.Base,
+                 XContainerWindowEventHandler):
     def __init__(self, manager):
         self._manager = manager
 
@@ -59,7 +59,7 @@ class WindowHandler(unohelper.Base,
                 handled = True
             return handled
         except Exception:
-            print("DialogHandler.callHandlerMethod() ERROR: %s" % traceback.format_exc())
+            print("LogHandler.callHandlerMethod() ERROR: %s" % traceback.format_exc())
 
     def getSupportedMethodNames(self):
         return ('LogInfos',

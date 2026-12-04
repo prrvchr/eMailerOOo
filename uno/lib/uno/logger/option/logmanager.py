@@ -29,15 +29,13 @@
 
 from .logmodel import LogModel
 
-from .logview import LogWindow
+from .logview import LogView
 
-from .loghandler import WindowHandler
+from .loghandler import LogHandler
 
 from ...logger.listener import LoggerListener
 
 from ...logger.helper import showLogger
-
-from ...unotool.changelistener import ChangesListener
 
 from contextlib import contextmanager
 
@@ -45,8 +43,8 @@ from contextlib import contextmanager
 class LogManager():
     def __init__(self, ctx, window):
         self._ctx = ctx
-        self._model = LogModel(ctx, ChangesListener(self.configChanged), LoggerListener(self.updateLoggers))
-        self._view = LogWindow(ctx, window, WindowHandler(self))
+        self._model = LogModel(ctx, LoggerListener(self.updateLoggers))
+        self._view = LogView(ctx, window, LogHandler(self))
         self._update = True
 
     @contextmanager
@@ -75,17 +73,6 @@ class LogManager():
     def saveSetting(self):
         return self._model.saveSetting()
 
-    # LogManager setter methods called by ChangeListener
-    def configChanged(self, event):
-        if self._model.disposed:
-            return
-        for change in event.Changes:
-            accessor = change.Accessor
-            if self._model.isLoggerNode(accessor):
-                with self._noUpdate():
-                    self._view.setLogLevel(*self._model.getLogLevel(accessor, change.Element))
-                    break
-
     # LogManager setter methods called by LoggerListener
     def updateLoggers(self):
         name = self._view.getLogger()
@@ -102,8 +89,7 @@ class LogManager():
 
     def enableLogger(self, enabled):
         if self._update:
-            self._model.enableLogger(self._view.getLogger(), self._view.getLogLevel(), enabled)
-        self._view.enableLogger(enabled)
+            self._view.enableLogger(enabled, self._model.enableLogger(self._view.getLogger(), enabled))
 
     def toggleHandler(self, index):
         enabled = bool(index)

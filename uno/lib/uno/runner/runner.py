@@ -39,7 +39,7 @@ from .error import RunnerException
 
 from .indicators import Indicators
 
-from ..unotool import getCallBack
+from ..unotool.helper import getCallBack
 
 from queue import SimpleQueue
 from threading import Timer

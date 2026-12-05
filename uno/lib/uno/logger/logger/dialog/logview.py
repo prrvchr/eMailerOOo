@@ -98,17 +98,11 @@ class LogView():
     def setRestartMsg(self, msg):
         self._getRestartMsg().Text = msg
 
-    def initLogger(self, text):
-        self._length = 0
-        control = self._getLogger()
-        control.Text = text
-        self._length = self._refreshLog(control, len(text))
-
-    def updateLogger(self, msg):
-        control = self._getLogger()
-        selection = uno.createUnoStruct('com.sun.star.awt.Selection', self._length, self._length)
-        control.insertText(selection, msg)
-        self._length = self._refreshLog(control, len(msg) + self._length)
+    def setLogger(self, text, reset):
+        if reset:
+            self._initLogger(text)
+        else:
+            self._updateLogger(text)
 
     def enableLogInfo(self, enabled):
         self._getLogInfo().Model.Enabled = enabled
@@ -179,6 +173,18 @@ class LogView():
         control.Model.Enabled = enabled
         control.Value = maxsize if enabled else 0
         self._getMaxSizeLabel().Model.Enabled = enabled
+
+    def _initLogger(self, text):
+        self._length = 0
+        control = self._getLogger()
+        control.Text = text
+        self._length = self._refreshLog(control, len(text))
+
+    def _updateLogger(self, msg):
+        control = self._getLogger()
+        selection = uno.createUnoStruct('com.sun.star.awt.Selection', self._length, self._length)
+        control.insertText(selection, msg)
+        self._length = self._refreshLog(control, len(msg) + self._length)
 
     def _refreshLog(self, control, length):
         selection = uno.createUnoStruct('com.sun.star.awt.Selection', length, length)

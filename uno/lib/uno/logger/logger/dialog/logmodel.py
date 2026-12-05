@@ -134,8 +134,9 @@ class LogModel():
             self._logconfig.commitChanges()
 
     def clearLogger(self):
-        if self.isRoller() and self._url and self._sf.exists(self._url):
-            self._sf.kill(self._url)
+        if self.isRoller():
+            self._setHandlerSettings('RollerURL', self._url)
+            self._logconfig.commitChanges()
 
     def removeLogHandler(self, handler):
         self._logger.removeLogHandler(handler)

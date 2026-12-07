@@ -28,13 +28,6 @@
 """
 
 # DataSource configuration
-g_protocol = 'juda:hsqldb:'
-g_folder = 'hsqldb'
-g_jar = 'hsqldb.jar'
-g_class = 'org.hsqldb.jdbcDriver'
-g_options = ';hsqldb.default_table_type=cached;ifexists=false;shutdown=true'
-g_csv = '%s.csv;fs=|;ignore_first=true;encoding=UTF-8;quoted=true'
-g_version = '2.5.1'
 g_role = 'FrontOffice'
 g_dba = 'SA'
 
@@ -50,10 +43,3 @@ g_view = {'CardTable':  f'{g_catalog}.{g_schema}."Cards"',       # noqa
           'DataTable':  f'{g_catalog}.{g_schema}."CardValues"',  # noqa
           'DataColumn': 'Column',
           'DataValue':  'Value'}                                 # noqa
-
-# XXX: If we want to be able to create DataBase we need to get some
-# XXX: DriverPropertyInfo from the driver. Here is the necessary information
-g_drvinfos = {'AutoIncrementCreation': lambda x: x.Value,
-              'RowVersionCreation': lambda x: x.Choices,
-              'TypeInfoSettings': lambda x: x.Choices,
-              'TablePrivilegesSettings': lambda x: x.Choices}

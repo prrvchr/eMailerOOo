@@ -38,20 +38,16 @@ from com.sun.star.sdbc import KeyRule
 
 from com.sun.star.sdbcx import CheckOption
 
-from .unotool.helper import getPropertyValueSet
-
 from .dbtool.helper import getConnectionUrl
 from .dbtool.helper import getDataSourceCall
-from .dbtool.helper import getDataSourceConnection
-from .dbtool.helper import getDriverInfos
-
-from .dbconfig import g_catalog
-from .dbconfig import g_folder
-from .dbconfig import g_schema
-from .dbconfig import g_view
-from .dbconfig import g_drvinfos
 
 from .config.configuration import g_sep
+
+from .dbtool.configuration import g_folder
+
+from .dbconfig import g_catalog
+from .dbconfig import g_schema
+from .dbconfig import g_view
 
 from .configuration import g_host
 
@@ -72,12 +68,6 @@ def getDataBaseUrl(ctx):
 
 def getDataSourceUrl(ctx):
     return getDataBaseUrl(ctx) + '.odb'
-
-
-def getDataBaseConnection(ctx, path, url, user, pwd, new, infos=None):
-    if new:
-        infos = getDriverInfos(ctx, url, g_drvinfos)
-    return getDataSourceConnection(ctx, path, url, user, pwd, new, getPropertyValueSet(infos))
 
 
 def getViews(ctx, connection):

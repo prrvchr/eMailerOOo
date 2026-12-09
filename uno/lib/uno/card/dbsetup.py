@@ -36,12 +36,12 @@ from .dbinit import getProcedures
 from .dbinit import getStaticTables
 from .dbinit import getViews
 
-from .dbtool.configuration import g_protocol
+from .configuration import g_protocol
 
 
 class DBSetup(DBTask):
     def __init__(self, ctx, user='', pwd=''):
-        url = g_protocol + 'admin'
+        url = g_protocol + ':admin'
         super().__init__(ctx, getDataBasePath(ctx), getDataBaseName(), user, pwd, ifexist='false', shutdown='true', Url=url)
 
     def _getSetupSteps(self, ctx, count=False):

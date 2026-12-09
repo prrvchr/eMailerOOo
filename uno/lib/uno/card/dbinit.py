@@ -45,9 +45,8 @@ from .config.configuration import g_sep
 
 from .dbtool.configuration import g_folder
 
-from .dbconfig import g_catalog
-from .dbconfig import g_schema
-from .dbconfig import g_view
+from .dbtool.configuration import g_catalog
+from .dbtool.configuration import g_schema
 
 from .configuration import g_host
 
@@ -71,7 +70,7 @@ def getDataSourceUrl(ctx):
 
 
 def getViews(ctx, connection):
-    yield from _getViews(ctx, connection, g_catalog, g_schema, 'CardView', g_view, CheckOption.CASCADE)
+    yield from _getViewQueries(ctx, connection, g_catalog, g_schema, 'CardView', _getViews(), CheckOption.CASCADE)
 
 
 def getProcedures():
@@ -179,7 +178,7 @@ def getForeignKeys():
     yield (f'{g_catalog}.{g_schema}.PropertyType', 'Type',     f'{g_catalog}.{g_schema}.Types',      'Type',     KeyRule.CASCADE, KeyRule.CASCADE)  # noqa
 
 
-def _getViews(ctx, connection, catalog, schema, name, options, option):
+def _getViewQueries(ctx, connection, catalog, schema, name, options, option):
     sel1 = []
     tab1 = []
     query = 'SELECT %(ViewSelect)s FROM %(CardTable)s %(ViewTable)s'
@@ -219,6 +218,15 @@ def _getViews(ctx, connection, catalog, schema, name, options, option):
     options['ViewSelect'] = ', '.join(sel1)
     options['ViewTable'] = ' '.join(tab1)
     yield catalog, schema, name, query % options, option
+
+
+def _getViews():
+    return {'CardTable':  f'{g_catalog}.{g_schema}."Cards"',       # noqa
+            'CardColumn': 'Card',
+            'CardUri':    'Uri',                                   # noqa
+            'DataTable':  f'{g_catalog}.{g_schema}."CardValues"',  # noqa
+            'DataColumn': 'Column',
+            'DataValue':  'Value'}                                 # noqa
 
 
 def _getAddressbookColumns(ctx, connection):

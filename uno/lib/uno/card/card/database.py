@@ -55,8 +55,8 @@ from ..dbqueries import getSqlQuery
 
 from ..dbinit import getDataBaseUrl
 
-from ..dbconfig import g_catalog
-from ..dbconfig import g_schema
+from ..dbtool.configuration import g_catalog
+from ..dbtool.configuration import g_schema
 
 from collections import OrderedDict
 import json

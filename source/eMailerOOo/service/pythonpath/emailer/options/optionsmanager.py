@@ -27,83 +27,141 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import unohelper
-
-from com.sun.star.frame.DispatchResultState import SUCCESS
-
-from com.sun.star.logging.LogLevel import INFO
-from com.sun.star.logging.LogLevel import SEVERE
-
-from .optionsmodel import OptionsModel
-
-from .optionsview import OptionsView
-
-from .optionshandler import OptionsListener
-
-from ..listener import DispatchListener
-
-from ..logger import LogManager
-
-from ..unotool import executeDesktopDispatch
-from ..unotool import getDesktop
-
-from ..configuration import g_defaultlog
-from ..configuration import g_spoolerlog
-from ..configuration import g_mailservicelog
-
 import traceback
+try:
+    from com.sun.star.logging.LogLevel import INFO
+
+    from .optionsmodel import OptionsModel
+
+    from .optionsview import OptionsView
+
+    from .optionshandler import OptionsListener
+
+    from ..listener import DispatchListener
+
+    from ..setup.setupcheck import SetupCheck
+
+    from .logger.logmanager import LogManager
+
+    from .setup.setuphandler import SetupHandler
+
+    from .setup.setupmanager import SetupManager
+
+    from ..unotool.helper import getDesktop
+
+    from ..setup.helper import getSetupListener
+    from ..setup.helper import removeSetupListener
+    from ..setup.helper import showSetup
+
+    from ..helper import getExtensions
+    from ..helper import showController
+    from ..helper import showIspDB
+    from ..helper import showSpooler
+
+    from ..jdbcdriver.configuration import g_agent
+    from ..jdbcdriver.configuration import g_java
+    from ..jdbcdriver.configuration import g_protocol
+    from ..jdbcdriver.configuration import g_script
+    from ..jdbcdriver.configuration import g_service
+
+    from ..configuration import g_extension
+except Exception:
+    print("optionsmanager ERROR: %s" % traceback.format_exc())
 
 
-class OptionsManager(unohelper.Base):
-    def __init__(self, ctx, logger, window):
+class OptionsManager():
+    def __init__(self, ctx, window, logger):
         self._ctx = ctx
+        self._checker = None
+        self._disposed = False
+        self._java = g_extension, g_java, g_script
+        self._agent = g_service, g_protocol, g_agent
         self._logger = logger
         self._model = OptionsModel(ctx)
-        window.addEventListener(OptionsListener(self))
-        self._view = OptionsView(window)
-        self._view.initView(OptionsManager._restart, *self._model.getViewData())
-        self._logmanager = LogManager(ctx, window, 'requirements.txt', g_defaultlog, g_spoolerlog, g_mailservicelog)
-        self._logmanager.initView()
-        self._logger.logprb(INFO, 'OptionsManager', '__init__', 151)
+        self._view = OptionsView(ctx, window)
+        self._logmanager = LogManager(ctx, self._view.getFrame())
+        self._setup = SetupManager(ctx, self._view.getSetup(), SetupHandler(self), self._model.getConfig())
+        self._listener = OptionsListener(self)
+        window.addEventListener(self._listener)
+        self._slistener = getSetupListener(ctx, self)
+        self._view.getLayout().addLayout(self._logmanager.getLayout()).addLayout(self._setup.getLayout())
+        self._loadView(self.init)
+        self._logger.logr(INFO, 20101)
 
-    _restart = False
+    def init(self, state):
+        self._checker = None
+        if self._disposed:
+            return
+        self._logmanager.init()
+        self._setup.init()
+        self._view.initView(*self._model.getInitData(state))
+        self._logmanager.loadSetting()
+        self._logger.logr(INFO, 20201)
 
-    def dispose(self):
+    def refresh(self, state):
+        self._checker = None
+        if self._disposed:
+            return
+        self._view.refreshView(*self._model.getRefreshData(state))
+
+    def closeSetup(self):
+        self._slistener = None
+        if self._disposed:
+            return
+        self._loadView(self.refresh)
+
+    def dispose(self, window):
+        if self._disposed:
+            return
+        self._disposed = True
         self._logmanager.dispose()
+        self._setup.dispose()
         self._view.dispose()
+        window.removeEventListener(self._listener)
+        if self._slistener:
+            removeSetupListener(self._ctx, self._slistener)
+            self._slistener = None
 
     def loadSetting(self):
-        self._view.initView(OptionsManager._restart, *self._model.getViewData())
-        self._logmanager.loadSetting()
-        self._logger.logprb(INFO, 'OptionsManager', 'loadSetting', 161)
+        self._loadView(self.init)
 
     def saveSetting(self):
-        option = self._model.saveTimeout(self._view.getTimeout())
-        log = self._logmanager.saveSetting()
-        if log:
-            OptionsManager._restart = True
-            self._view.setWarning(True, self._model.isInstrumented())
-        self._logger.logprb(INFO, 'OptionsManager', 'saveSetting', 171, option, log)
+        if self._checker:
+            self._checker.cancel()
+        changed = self._setup.saveSetting()
+        changed |= self._model.saveSetting(*self._view.getData())
+        changed |= self._logmanager.saveSetting()
+        self._logger.logr(INFO, 20301 + int(changed))
 
     def changeTimeout(self, timeout):
         self._model.setTimeout(timeout)
 
     def showIspdb(self):
-        # XXX: If we want to be able to display warning message boxes,
-        # XXX: then we must not use DispatchHelper.
-        executeDesktopDispatch(self._ctx, 'emailer:ShowIspdb')
+        showIspDB(self._ctx, Parent=self._view.getWindow())
 
     def showSpooler(self):
-        # XXX: If we want to be able to display warning message boxes,
-        # XXX: then we must not use DispatchHelper.
-        executeDesktopDispatch(self._ctx, 'emailer:ShowSpooler', DispatchListener(self))
+        showSpooler(self._ctx, Dispatch=DispatchListener(self))
 
-# XDispatchResultListener
-    def dispatchFinished(self, notification):
-        if notification.State == SUCCESS:
-            self._view.updateDataBase(self._model.getDataBaseStatus())
+    def showController(self):
+        showController(self._ctx, Dispatch=DispatchListener(self))
 
     def showDataBase(self):
-        url = self._model.getDataBaseUrl()
+        url = self._model.getDataSourceUrl()
         getDesktop(self._ctx).loadComponentFromURL(url, '_default', 0, ())
 
+    def showSetup(self):
+        mode = self._setup.getSetupMode()
+        showSetup(self._ctx, Dispatch=DispatchListener(self), Mode=mode)
+
+    def dispatchFinished(self, _notification):
+        if self._disposed:
+            return
+        self._loadView(self.refresh)
+
+    def _loadView(self, callback):
+        if self._disposed:
+            return
+        mode = self._setup.getSetupMode()
+        database = self._model.getDataSourceUrl()
+        self._checker = SetupCheck(self._ctx, callback, database=database, java=self._java, agent=self._agent, python=True, extensions=getExtensions(), mode=mode)
+        self._checker.start()

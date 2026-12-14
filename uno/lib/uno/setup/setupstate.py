@@ -36,6 +36,7 @@ from ..config.configuration import g_resource
 from ..configuration import g_extension
 from ..configuration import g_identifier
 
+from dataclasses import astuple
 from dataclasses import dataclass
 from dataclasses import InitVar
 from typing import Optional
@@ -43,12 +44,11 @@ from typing import Optional
 
 @dataclass
 class SetupState:
-    state: InitVar[bool] = True
-
     extension: bool = True
     jcode: int = 0
     database: bool = True
     pcode: int = 0
+    state: InitVar[bool] = True
 
     def __post_init__(self, state: bool):
         if not state:
@@ -56,6 +56,9 @@ class SetupState:
             self.jcode = 6
             self.database = False
             self.pcode = 2
+
+    def toTuple(self) -> tuple:
+        return astuple(self)
 
     @property
     def java(self) -> bool:

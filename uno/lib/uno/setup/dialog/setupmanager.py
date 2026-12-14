@@ -38,6 +38,8 @@ from .setuphandler import WindowHandler
 
 from ..setupcheck import SetupCheck
 
+from ..setupstate import SetupState
+
 from ...config.configuration import State
 
 from ...runner.cancel import Cancel
@@ -54,6 +56,7 @@ class SetupManager():
         self._job = job
         self._dispatch = dispatch
         self._cancel = Cancel()
+        self._state = SetupState(state=False)
         self._running = True
         self._step = 0
         self._steps = None
@@ -151,8 +154,8 @@ class SetupManager():
         self._model.savePosSize(self._view.getWindowPosSize())
         if self._job:
             self._job.removeManager()
-        if self._dispatch:
-            notifyDispatch(self._job, self._dispatch)
+        if self._dispatch and self._state:
+            notifyDispatch(self._job, self._dispatch, result=self._state.toTuple())
 
     def notifyCheck(self, success, error):
         self._running = False
@@ -164,13 +167,13 @@ class SetupManager():
 
     def _checkExtension(self):
         self._running = True
-        self._model.setCheckExtension(self.notifyCheck)
+        self._model.setCheckExtension(self.notifyCheck, self._state)
         self._setHeader()
         self._model.startCheck(self._cancel, self._view.getIndicator())
 
     def _checkJava(self):
         self._running = True
-        self._model.setCheckJava(self.notifyCheck)
+        self._model.setCheckJava(self.notifyCheck, self._state)
         self._setHeader()
         self._model.startCheck(self._cancel, self._view.getIndicator())
 
@@ -182,7 +185,7 @@ class SetupManager():
 
     def _checkPython(self):
         self._running = True
-        self._model.setCheckPython(self.notifyPython)
+        self._model.setCheckPython(self.notifyPython, self._state)
         self._setHeader()
         self._model.startCheck(self._cancel, self._view.getIndicator())
 
@@ -219,7 +222,7 @@ class SetupManager():
 
     def _checkConflict(self):
         self._running = True
-        self._model.setCheckConflict(self.notifyCheck)
+        self._model.setCheckConflict(self.notifyCheck, self._state)
         self._setHeader()
         self._model.startCheck(self._cancel, self._view.getIndicator())
 

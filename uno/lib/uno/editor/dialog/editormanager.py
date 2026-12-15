@@ -85,7 +85,7 @@ class EditorManager():
 
     def _dispose(self):
         self._view.enableButtons(False)
-        self._model.savePosSize(self._view.getWindowPosSize())
+        self._model.saveWindowPosSize(self._view.getWindowPosSize())
         if self._dispatch:
             notifyDispatch(self._job, self._dispatch)
         if self._job:

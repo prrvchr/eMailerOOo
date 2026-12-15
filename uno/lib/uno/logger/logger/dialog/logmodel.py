@@ -29,8 +29,6 @@
 
 import uno
 
-from com.sun.star.awt import Rectangle
-
 from com.sun.star.logging.LogLevel import ALL
 from com.sun.star.logging.LogLevel import INFO
 from com.sun.star.logging.LogLevel import SEVERE
@@ -59,6 +57,8 @@ from ...unotool.helper import getPathSubstitution
 from ...unotool.helper import getResourceLocation
 from ...unotool.helper import getSimpleFile
 from ...unotool.helper import getStringResource
+from ...unotool.helper import getWindowPosSizes
+from ...unotool.helper import saveWindowPosSizes
 
 from ...config.configuration import g_dialog
 from ...config.configuration import g_requirements
@@ -106,7 +106,7 @@ class LogModel():
 
 # Public getter method
     def getInitData(self):
-        return self._getLogPosSize(), self.getTitle(), *self._getOptionData()
+        return self._getWindowPosSize(), self.getTitle(), *self._getOptionData()
 
     def changeDefaultHandler(self, handler):
         self._url, self._handler = getHandlerUrl(self._ctx, self._logconfig, handler, self._logger.Name)
@@ -170,17 +170,8 @@ class LogModel():
             self._logconfig.removeChangesListener(self._listener)
             self._listener = None
 
-    def savePosSize(self, possize):
-        loggers = self._config.getByName('LogPosSizes')
-        value = uno.Any('[]long', (possize.X, possize.Y, possize.Width, possize.Height))
-        if loggers.hasByName(self._name):
-            node = loggers.getByName(self._name)
-        else:
-            node = loggers.createInstance()
-            loggers.insertByName(self._name, node)
-        uno.invoke(node, 'replaceByName', ('LogPosSize', value))
-        if self._config.hasPendingChanges():
-            self._config.commitChanges()
+    def saveWindowPosSize(self, possize):
+        saveWindowPosSizes(self._config, self._config.LogPosSizes, self._name, possize, 'LogPosSize')
 
     def logInfos(self):
         level = self._info
@@ -243,11 +234,8 @@ class LogModel():
                 value = config.getByName(name)
         return value
 
-    def _getLogPosSize(self):
-        loggers = self._config.getByName('LogPosSizes')
-        if loggers.hasByName(self._name):
-            return Rectangle(*loggers.getByName(self._name).getPropertyValue('LogPosSize'))
-        return Rectangle(-1, -1, -1, -1)
+    def _getWindowPosSize(self):
+        return getWindowPosSizes(self._config.LogPosSizes, self._name, 'LogPosSize')
 
     def _isLoggerLoaded(self):
         return self._url is not None

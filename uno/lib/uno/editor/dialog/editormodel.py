@@ -27,15 +27,14 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-from com.sun.star.awt import Rectangle
-
 from ...unotool.helper import createService
 from ...unotool.helper import getConfiguration
 from ...unotool.helper import getFileContent
 from ...unotool.helper import getLastNamedParts
 from ...unotool.helper import getSimpleFile
 from ...unotool.helper import getStringResource
-from ...unotool.helper import saveWindowPosSize
+from ...unotool.helper import getWindowPosSizes
+from ...unotool.helper import saveWindowPosSizes
 
 from ...config.configuration import g_dialog
 from ...config.configuration import g_sep
@@ -89,11 +88,11 @@ class EditorModel():
             output.closeOutput()
         self._content = text
 
-    def savePosSize(self, possize):
-        saveWindowPosSize(self._config, possize, self._possize)
+    def saveWindowPosSize(self, possize):
+        saveWindowPosSizes(self._config, self._config.EditorPosSizes, self.url, possize, self._possize)
 
     def _getWindowPosSize(self):
-        return Rectangle(*self._config.getByName(self._possize))
+        return getWindowPosSizes(self._config.EditorPosSizes, self.url, self._possize)
 
 # SetupModel StringRessoure methods
     def _getTitle(self):

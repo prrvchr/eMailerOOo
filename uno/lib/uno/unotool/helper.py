@@ -544,9 +544,21 @@ def getDialogSize(ctx, extension, xdl, point=None, unit=APPFONT):
 
 def saveWindowPosSize(config, possize, prop):
     if config.hasByName(prop):
-        value = uno.Any('[]long', (possize.X, possize.Y, possize.Width, possize.Height))
-        uno.invoke(config, 'replaceByName', (prop, value))
+        _saveWindowPosSize(config, possize, prop)
         config.commitChanges()
+
+
+def saveWindowPosSizes(config, node, name, possize, prop):
+    if not node.hasByName(name):
+        node.insertByName(name, node.createInstance())
+    _saveWindowPosSize(node.getByName(name), possize, prop)
+    config.commitChanges()
+
+
+def getWindowPosSizes(config, name, prop):
+    if config.hasByName(name):
+        return Rectangle(*config.getByName(name).getPropertyValue(prop))
+    return Rectangle(-1, -1, -1, -1)
 
 
 def getWindowHeight(frame, height, offset):
@@ -780,6 +792,11 @@ def unparseTimeStamp(t=None, utc=True):
             now = datetime.datetime.now()
         return now.strftime('%Y-%m-%d %H:%M:%S')
     return '%04d-%02d-%02d %02d:%02d:%02d' % (t.Year, t.Month, t.Day, t.Hours, t.Minutes, t.Seconds)
+
+
+def _saveWindowPosSize(config, possize, prop):
+    value = uno.Any('[]long', (possize.X, possize.Y, possize.Width, possize.Height))
+    uno.invoke(config, 'replaceByName', (prop, value))
 
 
 def _getDateTime(microsecond=0, second=0, minute=0, hour=0, day=1, month=1, year=1970, utc=True):

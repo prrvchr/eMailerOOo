@@ -46,7 +46,7 @@ class EditorManager():
         self._model = EditorModel(ctx, url, validator)
         self._listener = CloseListener(self)
         self._view = EditorView(ctx, parent, WindowHandler(self), self._listener, *self._model.getViewData())
-        self._view.setTextContent(self._model.getFileContent())
+        self._view.setTextContent(*self._model.getFileContent())
 
     def dispose(self):
         self._view.dispose()
@@ -63,9 +63,9 @@ class EditorManager():
         self._view.dispose()
 
     def textChanged(self):
-        msg, modified = self._model.getMessage(self._view.getTextContent())
+        msg, enabled = self._model.getMessage(self._view.getTextContent())
         self._view.setMessage(msg)
-        self._view.enableSave(modified)
+        self._view.enableSave(enabled)
 
     def cancel(self):
         self._close()
@@ -76,6 +76,7 @@ class EditorManager():
         if not valid:
             self._view.setMessage(msg)
             self._view.selectRange(start, end)
+            self._view.enableSave(False)
             return
         self._model.saveContent(text)
         self._close()

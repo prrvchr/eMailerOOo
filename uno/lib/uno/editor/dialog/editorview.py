@@ -53,8 +53,6 @@ class EditorView():
         self._layout = Layout(self._window, **self._getLayouts())
         self._window.addWindowListener(self._layout)
         self._frame.setTitle(title)
-        self._window.setVisible(True)
-        window.setVisible(True)
 
 # EditorView getter methods
     def getWindowPosSize(self):
@@ -70,8 +68,13 @@ class EditorView():
         field.setFocus()
         field.setSelection(selection)
 
-    def setTextContent(self, text):
-        self._getTextField().Text = text
+    def setTextContent(self, text, writable):
+        control = self._getTextField()
+        control.setEditable(writable)
+        control.Text = text
+        control.setFocus()
+        self._window.setVisible(True)
+        self._frame.getContainerWindow().setVisible(True)
 
     def setMessage(self, msg):
         self._getMessageText().Text = msg

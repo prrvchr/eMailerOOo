@@ -48,6 +48,7 @@ from ..helper import getLevelIndex
 
 from ...config.helper import isRollerHandler
 
+from ...setup.task.helper import getRequirement
 from ...setup.task.helper import isLinuxDistribution
 from ...setup.task.helper import parseRequirements
 
@@ -67,7 +68,6 @@ from ...configuration import g_extension
 from ...configuration import g_identifier
 
 from importlib import metadata
-from packaging.requirements import Requirement
 import os
 import sys
 import sysconfig
@@ -258,7 +258,7 @@ class LogModel():
             location = str(distfiles[0].locate().parent.parent)
 
         if location:
-            req = Requirement('python' + pver)
+            req = getRequirement('python' + pver)
             is_version_match = requirement.specifier.contains(dver)
             is_python_match = req.specifier.contains(ver)
 

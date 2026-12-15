@@ -59,7 +59,8 @@ from .helper import getDataBaseTables
 from .helper import getDriver
 from .helper import getDriverInfos
 
-from ..unotool.helper import checkVersion
+from ..setup.task.helper import checkVersion
+
 from ..unotool.helper import getConfiguration
 from ..unotool.helper import getSimpleFile
 

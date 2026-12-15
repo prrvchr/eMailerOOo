@@ -57,8 +57,7 @@ from com.sun.star.util.MeasureUnit import APPFONT
 
 import binascii
 import datetime
-import operator
-from packaging.version import Version
+import os
 import socket
 import sys
 
@@ -75,12 +74,6 @@ def checkInternet(host="8.8.8.8", port=53, timeout=3):
         return True
     except (OSError, socket.timeout):
         return False
-
-
-def checkVersion(version, minimum, op=operator.ge):
-    if not version or not minimum:
-        return False
-    return op(Version(version), Version(minimum))
 
 
 def getConnectionMode(ctx, host, port=80):
@@ -202,6 +195,16 @@ def parseUrl(transformer, location, protocol=None):
     else:
         success, url = transformer.parseSmart(url, protocol)
     return url if success else None
+
+
+def isFileWritable(sf, url) -> bool:
+    if not sf.exists(url) or sf.isReadOnly(url):
+        return False
+    try:
+        path = uno.fileUrlToSystemPath(url)
+        return os.access(path, os.W_OK)
+    except Exception:
+        return False
 
 
 def getFileContent(sf, url, encode='utf-8'):

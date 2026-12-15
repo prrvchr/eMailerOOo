@@ -34,6 +34,7 @@ from ...unotool.helper import getLastNamedParts
 from ...unotool.helper import getSimpleFile
 from ...unotool.helper import getStringResource
 from ...unotool.helper import getWindowPosSizes
+from ...unotool.helper import isFileWritable
 from ...unotool.helper import saveWindowPosSizes
 
 from ...config.configuration import g_dialog
@@ -53,6 +54,7 @@ class EditorModel():
         self._possize = 'EditorPosSize'
         self._sf = getSimpleFile(ctx)
         self._content = ''
+        self._writable = isFileWritable(self._sf, url)
         self._config = getConfiguration(ctx, g_identifier, True)
         self._resolver = getStringResource(ctx, g_identifier, g_dialog, 'EditorWindow')
         self._resources = {'Title': 'EditorWindow.Title',
@@ -63,17 +65,17 @@ class EditorModel():
 
     def getFileContent(self):
         self._content = getFileContent(self._sf, self.url) if self._sf.exists(self.url) else ''
-        return self._content
+        return self._content, self._writable
 
     def getMessage(self, text):
         if text != self._content:
             _, msg, _, _ = self.validate(text)
-            return msg, True
+            return msg, self._writable
         return '', False
 
     def validate(self, text):
         if self._validator:
-            return self._validator(text)
+            return self._validator(self._ctx, text)
         return True, '', 0, 0
 
     def saveContent(self, text):

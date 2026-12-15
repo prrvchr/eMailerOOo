@@ -204,6 +204,10 @@ def parseUrl(transformer, location, protocol=None):
     return url if success else None
 
 
+def getFileContent(sf, url, encode='utf-8'):
+    return getStreamSequence(sf.openFileRead(url)).value.decode(encode)
+
+
 def getDocument(ctx, url, readonly=True, template=False):
     # XXX: ReadOnly: documents opened for mailing are opened readonly because they must
     # XXX: be opened as a new document and this document could be open already
@@ -464,12 +468,12 @@ def getTopWindow(ctx, name=None, parent=None):
     if name:
         args['FrameName'] = name
     if parent:
-        args['ParentFrame'] = parent
+        args['ParentWindow'] = parent
     if args:
         frame = creator.createInstanceWithArguments(getNamedValueSet(args))
     else:
         frame = creator.createInstance()
-    frame.setCreator(parent if parent else getDesktop(ctx))
+    frame.setCreator(getDesktop(ctx))
     return frame
 
 

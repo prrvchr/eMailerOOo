@@ -44,6 +44,7 @@ from ...unotool.helper import getConfiguration
 from ...unotool.helper import getStringResource
 from ...unotool.helper import saveWindowPosSize
 
+from ...config.configuration import g_dialog
 from ...config.configuration import g_setup
 
 from ...configuration import g_extension
@@ -65,7 +66,7 @@ class SetupModel():
         self._reports = []
         self._possize = 'SetupPosSize'
         self._config = getConfiguration(ctx, g_identifier, True)
-        self._resolver = getStringResource(ctx, g_identifier, 'dialogs', 'SetupWindow')
+        self._resolver = getStringResource(ctx, g_identifier, g_dialog, 'SetupWindow')
         self._resources = {'Title': 'SetupWindow.Title',
                            'Header': 'SetupWindow.Label1.Label.%s'}
 
@@ -101,8 +102,8 @@ class SetupModel():
     def setCheckJava(self, callback, state):
         self._check = Java(self._ctx, callback, state, self._java, self._agent)
 
-    def setCheckDataBase(self, callback):
-        self._check = self._database.withCallback(callback)
+    def setCheckDataBase(self, callback, state):
+        self._check = self._database.withCallback(callback, state)
 
     def setCheckPython(self, callback, state):
         self._check = Python(self._ctx, callback, state, self._mode)

@@ -68,10 +68,10 @@ class Conflict(Setup):
         return self._getHeader(), result
 
     def callback(self, success=True, error=None):
-        success = success and len(self._paths) == 0
-        if success:
+        ok = success and len(self._paths) == 0
+        if ok:
             self._state.pcode = 0
-        self._callback(success, error)
+        self._callback(ok, error)
 
     def stepInitialize(self, ctx, packages, url):
         if url is None:

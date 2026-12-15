@@ -48,6 +48,7 @@ import json
 import operator
 import os
 from packaging import tags as pkg_tags
+from packaging.requirements import InvalidRequirement
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import parse_wheel_filename
@@ -512,6 +513,28 @@ def getRequirementversion(requirement, update=0):
         except Exception:
             pass
     return None
+
+
+def validateRequirements(text: str):
+    """Validates the content of a requirements.txt file and returns (valid, message, start, end)."""
+    offset = 0
+    for num, raw in enumerate(text.splitlines(keepends=True), start=1):
+        code = raw.rstrip('\r\n').split('#', 1)[0]
+        stripped = code.strip()
+        if stripped:
+            spaces = len(code) - len(code.lstrip())
+            position = offset + spaces
+            try:
+                Requirement(stripped)
+            except InvalidRequirement as e:
+                reason = str(e).splitlines()[0].strip()
+                msg = f"Line {num}: {reason}"
+                if hasattr(e, 'span'):
+                    begin, end = e.span
+                    return False, msg, position + begin, position + end
+                return False, msg, position, position + len(stripped)
+        offset += len(raw)
+    return True, '', 0, 0
 
 
 def _getRequirementSpecs(requirement, strict):

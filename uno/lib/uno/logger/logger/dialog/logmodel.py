@@ -47,7 +47,6 @@ from ..helper import getDefaultHandlerUrl
 from ..helper import getHandlerUrl
 from ..helper import getIndexLevel
 from ..helper import getLevelIndex
-from ..helper import getLoggerContent
 
 from ...config.helper import isRollerHandler
 
@@ -55,6 +54,7 @@ from ...setup.task.helper import isLinuxDistribution
 from ...setup.task.helper import parseRequirements
 
 from ...unotool.helper import getConfiguration
+from ...unotool.helper import getFileContent
 from ...unotool.helper import getPathSubstitution
 from ...unotool.helper import getResourceLocation
 from ...unotool.helper import getSimpleFile
@@ -120,7 +120,7 @@ class LogModel():
 
     def getLoggerData(self):
         if self._url and self._sf.exists(self._url):
-            return getLoggerContent(self._sf, self._url)
+            return getFileContent(self._sf, self._url)
         return ''
 
     def getLoggerName(self):

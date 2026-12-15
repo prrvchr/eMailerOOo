@@ -152,10 +152,16 @@ class SetupManager():
     def _dispose(self):
         self._view.enableButtons(False)
         self._model.savePosSize(self._view.getWindowPosSize())
+        print("SetupManager._dispose() 1")
+        if self._dispatch and self._state:
+            print("SetupManager._dispose() 4")
+            state = self._state.toTuple()
+            print("SetupManager._dispose() 5 state: %s" % (state, ))
+            notifyDispatch(self._job, self._dispatch, result=state)
         if self._job:
             self._job.removeManager()
-        if self._dispatch and self._state:
-            notifyDispatch(self._job, self._dispatch, result=self._state.toTuple())
+            self._job.notifyObservers(self._state)
+        print("SetupManager._dispose() 6")
 
     def notifyCheck(self, success, error):
         self._running = False
@@ -179,7 +185,7 @@ class SetupManager():
 
     def _checkDataBase(self):
         self._running = True
-        self._model.setCheckDataBase(self.notifyCheck)
+        self._model.setCheckDataBase(self.notifyCheck, self._state)
         self._setHeader()
         self._model.startCheck(self._cancel, self._view.getIndicator())
 

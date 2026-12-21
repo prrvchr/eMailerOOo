@@ -27,145 +27,141 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-import uno
-import unohelper
-
 from com.sun.star.awt.MessageBoxType import WARNINGBOX
 
 from com.sun.star.frame.DispatchResultState import SUCCESS
-
-from com.sun.star.logging.LogLevel import ALL
-from com.sun.star.logging.LogLevel import INFO
-from com.sun.star.logging.LogLevel import SEVERE
-
-from com.sun.star.util import CloseVetoException
 
 from .spoolermodel import SpoolerModel
 
 from .spoolerview import SpoolerView
 
-from .spoolerhandler import CloseListener
-from .spoolerhandler import WindowHandler
-from .spoolerhandler import RowSetListener
-from .spoolerhandler import TabHandler
-from .spoolerhandler import TabPageListener
-from .spoolerhandler import LoggerListener
+from .spoolerhandler import SpoolerWindowHandler
 
-from ...grid import GridSelectionListener
+from .spoolerhandler import SpoolerCloseListener
 
-from ...listener import DispatchListener
-from ...listener import StreamListener
+from .spoolerhandler import SpoolerRowSetListener
 
-from ...helper import getMailSender
+from ...grid.grid.gridhandler import GridSelectionListener
 
-from ...unotool import createMessageBox
-from ...unotool import executeShell
+from ...jobs.mailer import Mailer
 
-from ...logger import LogController
+from ...runner.cancel import Cancel
+
+from ...runner.runner import Runner
+
+from ...dbsetup import DBSetup
+
+from ...listener import SpoolerListener
+
+from ...controller.helper import showController
+
+from ...logger.loggerpool import LoggerPool
+
+from ...unotool.jobmanager import JobManager
+
+from ...logger.helper import showLogger
+
+from ...mailer.helper import showMailer
+
+from ...unotool.helper import createMessageBox
+from ...unotool.helper import executeShell
+from ...unotool.helper import notifyDispatch
 
 from ...configuration import g_mailservicelog
-from ...configuration import g_spoolerframe
 from ...configuration import g_spoolerlog
-from ...configuration import g_basename
-
-from time import sleep
-from threading import Lock
-import traceback
 
 
-class SpoolerManager(unohelper.Base):
-    def __init__(self, ctx, datasource, notifier, start=False):
-        self._ctx = ctx
-        self._notifier = notifier
-        self._lock = Lock()
-        self._closing = False
+class SpoolerManager(JobManager):
+    def __init__(self, ctx, job, /, dispatch=None, **_):  # noqa
+        super().__init__(ctx)
+        self._job = job
+        self._dispatch = dispatch
+        self._model = SpoolerModel(ctx)
+        self._running = False
+        self._notifier = None
+        self._disabled = False
+        self._cancel = Cancel()
         self._enabled = True
         self._initialize = True
-        self._model = SpoolerModel(ctx, datasource)
-        handler = WindowHandler(self)
-        listener = CloseListener(self)
-        handler1 = TabHandler(self)
-        listener1 = TabPageListener(self)
-        point = self._model.getDialogPosition()
-        titles = self._model.getDialogTitles()
-        self._view = SpoolerView(ctx, handler, listener, handler1, listener1, point, titles)
-        self._closelistener = listener
-        self._sender = getMailSender(ctx)
-        self._senderlistener = StreamListener(self)
-        self._loglistener1 = LoggerListener(self.updateLog1)
-        self._log1 = LogController(ctx, g_spoolerlog, g_basename, self._loglistener1)
-        self._log1.addRollerHandler()
-        self._loglistener2 = LoggerListener(self.updateLog2)
-        self._log2 = LogController(ctx, g_mailservicelog, g_basename, self._loglistener2)
-        self._log2.addRollerHandler()
-        window = self._view.getGridWindow()
-        self._model.initSpooler(self._sender, window, GridSelectionListener(self), RowSetListener(self), start)
+        self._rowlistener = None
+        self._spoolerlistener = None
+        self._closelistener = SpoolerCloseListener(ctx, self)
+        self._view = SpoolerView(ctx, SpoolerWindowHandler(ctx, self), self._closelistener, *self._model.getViewData())
+        self._indicator = self._view.getIndicator()
+        setup = Runner(ctx, DBSetup(self._ctx).withCallback(self.notify), self._cancel, self._indicator)
+        setup.start()
+
+    def notify(self, success, _created):
+        if self._indicator:
+            self._view.resetIndicator(self._indicator)
+            self._indicator = None
+        if success:
+            self._rowlistener = SpoolerRowSetListener(self._ctx, self)
+            self._spoolerlistener = SpoolerListener(self)
+            self._model.initSpooler(self._rowlistener, self._spoolerlistener)
+            self._view.setToggleState(*self._model.initToggleState())
+            self._view.enableToggleButton(True)
+            if self._model.isSpoolerRunning() and not self._model.hasIndicator():
+                self._model.addSpoolerIndicator(self._view.getIndicator())
 
     @property
     def HandlerEnabled(self):
         return self._enabled
 
-# XCallback
-    def notify(self, rowset):
-        with self._lock:
-            if not self._model.isDisposed():
-                self._view.initView()
-                self._sender.addListener(self._senderlistener)
+# XMailSpoolerListener
+    def spoolerToggleState(self, spooler, _success):
+        if self._cancel.isSet():
+            return
+        if spooler.isRunning():
+            if not self._model.hasIndicator():
+                self._model.addSpoolerIndicator(self._view.getIndicator())
+            self._view.setToggleState(*self._model.getToggleState(1))
+            self._view.enableEmlView(False)
+        else:
+            self._view.setToggleState(*self._model.getToggleState(0))
+            if self._model.hasIndicator():
+                self._view.resetIndicator(self._model.getIndicator())
+            self._view.enableEmlView(self._model.hasGridSelectedRows())
 
 # XDispatchResultListener
-    def dispatchFinished(self, notification):
+    def dispatchFinished(self, _notification):
+        print("SpoolerManager.dispatchFinished() 1")
+
+    def dispatchFinished1(self, notification):
         self._model.endDispatch()
-        if self._closing:
+        if not self._cancel.isSet():
             if not self._model.hasDispatch():
                 self._close()
-                self._view.close()
+                self._view.dispose()
         else:
             if notification.State == SUCCESS:
                 executeShell(self._ctx, notification.Result)
             else:
-                title = self._model.getMsgBoxTitle()
-                dialog = createMessageBox(self._ctx, title, notification.Result, WARNINGBOX)
+                # title = self._model.getMsgBoxTitle()
+                dialog = createMessageBox(self._ctx, '', notification.Result, WARNINGBOX)
                 dialog.execute()
                 dialog.dispose()
             self._enableButtons(self._model.hasGridSelectedRows())
-            self._view.enableStartSpooler(True)
 
 # XCloseListener
-    def queryClosing(self, source, ownership):
-        if not ownership:
-            if self._closing:
-                raise CloseVetoException()
-            self._closing = True
-            self._view.disableButtons()
-            if self._model.hasDispatch():
-                if self._model.isSenderStarted():
-                    self._sender.terminate()
-                raise CloseVetoException()
-            self._close()
-
-    def notifyClosing(self, source):
-        source.removeCloseListener(self._closelistener)
+    def queryClosing(self, _source, ownership):
+        print("SpoolerManager.queryClosing() ownership: %s" % ownership)
+        self._shutDown()
         self._dispose()
 
-# XStreamListener
-    def started(self):
-        self._refreshSpoolerView(2)
+    def notifyClosing(self, source):
+        print("SpoolerManager.notifyClosing()")
+        source.removeCloseListener(self._closelistener)
+        self._view.dispose()
 
-    def closed(self):
-        self._refreshSpoolerView(1)
-        if self._closing:
-            if not self._model.hasDispatch():
-                self._close()
-                self._view.close()
-        else:
-            self._enableButtons(self._model.hasGridSelectedRows())
+# ManagerJob methods
+    def wakeUp(self):
+        self._view.toFront()
 
-    def terminated(self):
-        self._refreshSpoolerView(0)
-
-# XTabPageContainerListener
-    def activateTab(self, tab):
-        self._view.activateTab(tab)
+    def terminate(self, _desktop):
+        print("SpoolerManager.queryTermination()")
+        self._shutDown()
+        self._close()
 
 # SpoolerManager getter method
     def getTabPageTitle(self, tab):
@@ -176,39 +172,66 @@ class SpoolerManager(unohelper.Base):
 
 # SpoolerManager setter method
     def setDataModel(self, rowset):
-        with self._lock:
-            if not self._model.isDisposed():
-                self._model.setGridData(rowset)
-                if self._initialize:
-                    self._initView()
+        if self._cancel.isSet():
+            return
+        if not self._model.isGridInitialized():
+            self._view.initView(self._model.initGrid(rowset, GridSelectionListener(self), *self._view.getGridData()))
+        self._model.setGridData(rowset)
+        if self._dispatch:
+            notifyDispatch(self._job, self._dispatch)
 
-    def changeGridSelection(self, index, grid):
-        selected = index != -1
-        if selected:
-            sent, link = self._model.getRowClientInfo()
-        else:
-            sent = link = False
-        self._view.enableButtons(selected, sent, link)
+    def changeGridSelection(self, index, _grid):
+        self._enableButtons(index != -1)
+
+    def _enableButtons(self, selected):
+        self._view.enableButtons(*self._model.getRowClientInfo(selected))
 
     def saveGrid(self):
         self._model.saveGrid()
 
     def addDocument(self):
-        self._model.addDocument()
+        showMailer(self._ctx)
 
-    def viewEml(self):
+    def toggleSpooler(self):
+        if self._cancel.isSet():
+            return
+        if self._model.getSpooler().isRunning():
+            self._view.setLabelState(self._model.getLabelState(2))
+            self._model.stopSpooler()
+        else:
+            self._model.startSpooler(self._view.getIndicator())
+        self._view.enableToggleButton(True)
+
+    def viewEML(self):
+        if self._cancel.isSet():
+            return
         self._view.disableButtons()
-        self._view.enableStartSpooler(False)
-        self._model.startDispatch(self._view.getFrame(), DispatchListener(self))
+        self._view.enableToggleButton(False)
+        self._indicator = self._view.getIndicator()
+        spooler = self._model.getSpooler()
+        jobs = self._model.getSelectedJobs()
+        job = Mailer(self._ctx, spooler, self._onViewEML, jobs)
+        runner = Runner(self._ctx, job, self._cancel, self._indicator)
+        runner.start()
+
+    def _onViewEML(self, success, urls, error):
+        if self._cancel.isSet():
+            return
+        if self._indicator:
+            self._view.resetIndicator(self._indicator)
+            self._indicator = None
+        if success and error is None:
+            for url in urls:
+                executeShell(self._ctx, url)
+        self._enableButtons(self._model.hasGridSelectedRows())
+        self._view.enableToggleButton(True)
 
     def viewClient(self):
         self._view.disableButtons()
-        self._view.enableStartSpooler(False)
         self._viewClient(**self._model.getCommandArguments())
 
     def viewWeb(self):
         self._view.disableButtons()
-        self._view.enableStartSpooler(False)
         sender = self._model.getSelectedColumn('Sender')
         self._viewWeb(sender, **self._model.getCommandArguments())
 
@@ -231,79 +254,47 @@ class SpoolerManager(unohelper.Base):
         if command:
             executeShell(self._ctx, command, option)
         self._enableButtons(self._model.hasGridSelectedRows())
-        self._view.enableStartSpooler(True)
-
-    def _enableButtons(self, selected):
-        if selected:
-            sent, link = self._model.getRowClientInfo()
-        else:
-            sent = link = False
-        self._view.enableButtons(selected, sent, link)
 
     def removeDocument(self):
         rows = self._model.getGridSelectedRows()
         self._model.deselectAllRows()
         self._model.removeRows(rows)
 
-    def toogleSpooler(self, state):
-        if state:
-            self._view.disableButtons()
-            self._sender.start()
-        else:
-            self._sender.terminate()
+    def showController(self):
+        showController(self._ctx)
 
-    def clearLogger(self):
-        tab = self._view.getActiveTab()
-        if tab == 2:
-            self._log1.clearLogger()
-        elif tab == 3:
-            self._log2.clearLogger()
+    def viewSpooler(self):
+        logger = LoggerPool(self._ctx).getNamedLogger(g_spoolerlog)
+        showLogger(self._ctx, Name=g_spoolerlog, Logger=logger)
+
+    def viewMailer(self):
+        logger = LoggerPool(self._ctx).getNamedLogger(g_mailservicelog)
+        showLogger(self._ctx, Name=g_mailservicelog, Logger=logger)
 
     def closeSpooler(self):
-        self._view.disableButtons()
-        if not self._model.hasDispatch():
-            self._close()
-            self._view.close()
-        else:
-            self._closing = True
-            if self._model.isSenderStarted():
-                self._sender.terminate()
+        self._shutDown()
+        self._close()
 
-    def clearLog1(self):
-        self._log1.clearLogger()
+    def publishLog1(self, text):
+        self._view.updateLogger1(text)
 
-    def clearLog2(self):
-        self._log2.clearLogger()
-
-    def updateLog1(self):
-        self._view.updateLog1(*self._log1.getLogContent(True))
-
-    def updateLog2(self):
-        self._view.updateLog2(*self._log2.getLogContent(True))
+    def publishLog2(self, text):
+        self._view.updateLogger2(text)
 
 # SpoolerManager private methods
+    def _shutDown(self):
+        if self._cancel.isSet():
+            return
+        self._cancel.set(disposed=True)
+        self._view.disableButtons()
+
     def _close(self):
-        with self._lock:
-            self._model.save(self._view.getDialogPosition())
-            self._sender.removeListener(self._senderlistener)
-            self._log1.removeModifyListener(self._loglistener1)
-            self._log2.removeModifyListener(self._loglistener2)
-            self._log1.removeRollerHandler()
-            self._log2.removeRollerHandler()
+        self._view.close()
 
     def _dispose(self):
-        with self._lock:
-            self._model.dispose()
-
-    def _refreshSpoolerView(self, status):
-        self._view.setSpoolerState(*self._model.setSpoolerStatus(status))
-
-    def _initView(self):
-        self._initialize = False
-        self._view.initView()
-        self._sender.addListener(self._senderlistener)
-        if self._notifier:
-            struct = 'com.sun.star.frame.DispatchResultEvent'
-            notification = uno.createUnoStruct(struct, self, SUCCESS, None)
-            self._notifier.dispatchFinished(notification)
-
+        self._model.save(self._view.getWindowPosSize())
+        self._model.disposeSpooler(self._rowlistener, self._spoolerlistener)
+        if self._job:
+            self._job.removeManager()
+            self._job = None
+        # getCallBack(self._ctx).addCallback(CallBack(self._view.close), None)

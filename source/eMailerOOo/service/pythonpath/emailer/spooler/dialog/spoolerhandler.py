@@ -30,152 +30,112 @@
 import unohelper
 
 from com.sun.star.awt import XContainerWindowEventHandler
-from com.sun.star.awt import XDialogEventHandler
-from com.sun.star.awt.tab import XTabPageContainerListener
 
 from com.sun.star.util import XCloseListener
-from com.sun.star.util import XModifyListener
-
-from com.sun.star.frame.DispatchResultState import SUCCESS
 
 from com.sun.star.sdbc import XRowSetListener
 
-import traceback
+from ...logger.decorator import log_exception
 
 
-class WindowHandler(unohelper.Base,
-                    XContainerWindowEventHandler):
-    def __init__(self, manager):
+class SpoolerWindowHandler(unohelper.Base,
+                           XContainerWindowEventHandler):
+    def __init__(self, ctx, manager):
+        self._ctx = ctx
         self._manager = manager
 
     # XContainerWindowEventHandler
-    def callHandlerMethod(self, dialog, event, method):
-        try:
-            handled = False
-            if method == 'ToogleSpooler':
-                control = event.Source.Model
-                control.Enabled = False
-                self._manager.toogleSpooler(control.State)
-                handled = True
-            elif method == 'ClearLogger':
-                self._manager.clearLogger()
-                handled = True
-            elif method == 'Close':
-                self._manager.closeSpooler()
-                handled = True
-            return handled
-        except:
-            print("WindowHandler.callHandlerMethod() ERROR: %s" % traceback.format_exc())
+    @log_exception(100101, default=False)
+    def callHandlerMethod(self, _dialog, event, method):
+        handled = False
+        if method == 'ViewEML':
+            self._manager.viewEML()
+            handled = True
+        elif method == 'ClientView':
+            self._manager.viewClient()
+            handled = True
+        elif method == 'WebView':
+            self._manager.viewWeb()
+            handled = True
+        elif method == 'Resubmit':
+            self._manager.resubmitJobs()
+            handled = True
+        elif method == 'Add':
+            self._manager.addDocument()
+            handled = True
+        elif method == 'Remove':
+            self._manager.removeDocument()
+            handled = True
+        elif method == 'ToggleSpooler':
+            event.Source.Model.Enabled = False
+            self._manager.toggleSpooler()
+            handled = True
+        elif method == 'ViewSpooler':
+            self._manager.viewSpooler()
+            handled = True
+        elif method == 'ViewMailer':
+            self._manager.viewMailer()
+            handled = True
+        elif method == 'ShowController':
+            self._manager.showController()
+            handled = True
+        elif method == 'CloseSpooler':
+            self._manager.closeSpooler()
+            handled = True
+        return handled
 
     def getSupportedMethodNames(self):
-        return ('ToogleSpooler',
-                'ClearLogger'
-                'Close')
-
-
-class TabHandler(unohelper.Base,
-                 XContainerWindowEventHandler):
-    def __init__(self, manager):
-        self._manager = manager
-
-    # XContainerWindowEventHandler
-    def callHandlerMethod(self, dialog, event, method):
-        try:
-            handled = False
-            if method == 'EmlView':
-                self._manager.viewEml()
-                handled = True
-            elif method == 'ClientView':
-                self._manager.viewClient()
-                handled = True
-            elif method == 'WebView':
-                self._manager.viewWeb()
-                handled = True
-            elif method == 'Resubmit':
-                self._manager.resubmitJobs()
-                handled = True
-            elif method == 'Add':
-                self._manager.addDocument()
-                handled = True
-            elif method == 'Remove':
-                self._manager.removeDocument()
-                handled = True
-            return handled
-        except:
-            print("TabHandler.callHandlerMethod() ERROR: %s" % traceback.format_exc())
-
-    def getSupportedMethodNames(self):
-        return ('EmlView',
+        return ('ViewEML',
                 'ClientView',
                 'WebView',
                 'Resubmit',
                 'Add',
-                'Remove')
+                'Remove',
+                'ToggleSpooler',
+                'ViewSpooler',
+                'ViewMailer',
+                'ShowController',
+                'CloseSpooler')
 
 
-class TabPageListener(unohelper.Base,
-                      XTabPageContainerListener):
-    def __init__(self, manager):
-        self._manager = manager
-
-    # XTabPageContainerListener
-    def tabPageActivated(self, event):
-        try:
-            self._manager.activateTab(event.TabPageID)
-        except:
-            print("TabPageListener.tabPageActivated() ERROR: %s" % traceback.format_exc())
-
-    def disposing(self, source):
-        pass
-
-
-class RowSetListener(unohelper.Base,
-                     XRowSetListener):
-    def __init__(self, manager):
+class SpoolerRowSetListener(unohelper.Base,
+                            XRowSetListener):
+    def __init__(self, ctx, manager):
+        self._ctx = ctx
         self._manager = manager
 
     # XRowSetListener
-    def disposing(self, event):
-        pass
     def cursorMoved(self, event):
         pass
+
     def rowChanged(self, event):
         pass
+
+    @log_exception(110101)
     def rowSetChanged(self, event):
-        try:
+        if self._manager:
             self._manager.setDataModel(event.Source)
-        except:
-            print("RowSetListener.rowSetChanged() ERROR: %s" % traceback.format_exc())
+
+    def disposing(self, _event):
+        self._manager = None
 
 
-class LoggerListener(unohelper.Base,
-                     XModifyListener):
-    def __init__(self, callback):
-        self._callback = callback
-
-    # XModifyListener
-    def modified(self, event):
-        try:
-            self._callback()
-        except:
-            print("LoggerListener.modified() ERROR: %s" % traceback.format_exc())
-
-    def disposing(self, event):
-        pass
-
-
-class CloseListener(unohelper.Base,
-                    XCloseListener):
-    def __init__(self, manager):
+class SpoolerCloseListener(unohelper.Base,
+                           XCloseListener):
+    def __init__(self, ctx, manager):
+        self._ctx = ctx
         self._manager = manager
 
     # XCloseListener
+    @log_exception(120101)
     def queryClosing(self, event, ownership):
-        self._manager.queryClosing(event.Source, ownership)
+        if self._manager:
+            self._manager.queryClosing(event.Source, ownership)
 
+    @log_exception(120201)
     def notifyClosing(self, event):
-        self._manager.notifyClosing(event.Source)
+        if self._manager:
+            self._manager.notifyClosing(event.Source)
 
-    def disposing(self, event):
-        pass
-
+    def disposing(self, _event):
+        self._manager = None

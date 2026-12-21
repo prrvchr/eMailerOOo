@@ -33,59 +33,15 @@ import unohelper
 from com.sun.star.logging.LogLevel import INFO
 from com.sun.star.logging.LogLevel import SEVERE
 
-from com.sun.star.datatransfer import UnsupportedFlavorException
-from com.sun.star.datatransfer import XTransferable
-
 from com.sun.star.mail import XAuthenticator
 
 from com.sun.star.uno import XCurrentContext
 
-from .oauth20 import setItemsIdentifier
-from .oauth20 import setParametersArguments
+from .oauth20.oauth2tool import setItemsIdentifier
+from .oauth20.oauth2tool import setParametersArguments
 
-from .unotool import getStreamSequence
-
-from string import Template
 from collections import UserDict
 import json
-import traceback
-
-
-def getTransferable(logger, flavor, data):
-    return Transferable(logger, flavor, data)
-
-
-class Transferable(unohelper.Base,
-                   XTransferable):
-    def __init__(self, logger, flavor, data):
-        self._logger = logger
-        self._flavor = flavor
-        self._data = data
-        self._typemap = self._getTypeMap()
-
-# XTransferable
-    def getTransferData(self, flavor):
-        if not self.isDataFlavorSupported(flavor):
-            msg = self._logger.resolveString(3001, flavor.MimeType, flavor.DataType.typeName)
-            raise UnsupportedFlavorException(msg, self)
-        map = (self._flavor.DataType.typeName, flavor.DataType.typeName)
-        return self._typemap[map](self._data)
-
-    def getTransferDataFlavors(self):
-        return (self._flavor,)
-
-    def isDataFlavorSupported(self, flavor):
-        if self._flavor.MimeType != flavor.MimeType:
-            return False
-        map = (self._flavor.DataType.typeName, flavor.DataType.typeName)
-        return True if map in self._typemap else False
-
-    def _getTypeMap(self):
-        ipstream = 'com.sun.star.io.XInputStream'
-        return {(ipstream, '[]byte'): lambda x: getStreamSequence(x),
-                (ipstream, ipstream): lambda x: x,
-                ('string', 'string'): lambda x: x,
-                ('[]byte', '[]byte'): lambda x: x}
 
 
 class Authenticator(unohelper.Base,
@@ -141,17 +97,14 @@ class CustomMessage(UserDict):
         elif key == 'ForeignId':
             value = self._message.ForeignId
         elif key == 'Recipients':
-            getter = lambda x: x.getRecipients()
             parameters, template = self._getParameters(key)
-            value = self._getRecipients('Recipient', getter, parameters, template)
+            value = self._getRecipients('Recipient', lambda x: x.getRecipients(), parameters, template)
         elif key == 'CcRecipients':
-            getter = lambda x: x.getCcRecipients()
             parameters, template = self._getParameters(key)
-            value = self._getRecipients('CcRecipient', getter, parameters, template)
+            value = self._getRecipients('CcRecipient', lambda x: x.getCcRecipients(), parameters, template)
         elif key == 'BccRecipients':
-            getter = lambda x: x.getBccRecipients()
             parameters, template = self._getParameters(key)
-            value = self._getRecipients('BccRecipient', getter, parameters, template)
+            value = self._getRecipients('BccRecipient', lambda x: x.getBccRecipients(), parameters, template)
         elif key == 'Subject':
             value = self._message.Subject
         elif key == 'Body':
@@ -169,9 +122,8 @@ class CustomMessage(UserDict):
         return value
 
     def _getRecipients(self, identifier, getter, parameters, template):
-        mtd = '_getRecipients'
         recipients = []
-        self._logger.logprb(INFO, self._cls, mtd, 421, identifier)
+        self._logger.logr(INFO, 70201, identifier)
         for recipient in getter(self._message):
             if template:
                 items = json.loads(template)
@@ -181,14 +133,13 @@ class CustomMessage(UserDict):
                 recipients.append(items)
             else:
                 recipients.append(recipient)
-        self._logger.logprb(INFO, self._cls, mtd, 422, identifier, len(recipients))
+        self._logger.logr(INFO, 70202, identifier, len(recipients))
         return recipients
 
     def _getBody(self):
-        mtd = '_getBody'
         # Only first flavor will be used!
         for flavor in self._message.Body.getTransferDataFlavors():
-            self._logger.logprb(INFO, self._cls, mtd, 411, flavor.DataType.typeName)
+            self._logger.logr(INFO, 70101, flavor.DataType.typeName)
             for typename in self._datatypes:
                 flavor.DataType = uno.getTypeByName(typename)
                 if self._message.Body.isDataFlavorSupported(flavor):
@@ -196,11 +147,11 @@ class CustomMessage(UserDict):
                         body = self._message.Body.getTransferData(flavor).encode()
                     else:
                         body = self._message.Body.getTransferData(flavor).value
-                    self._logger.logprb(INFO, self._cls, mtd, 412, flavor.DataType.typeName)
+                    self._logger.logr(INFO, 70102, flavor.DataType.typeName)
                     arguments = {'Body': body}
                     setParametersArguments(self._parameters, arguments)
                     return arguments['Body']
-        self._logger.logprb(SEVERE, self._cls, mtd, 413, flavor.DataType.typeName)
+        self._logger.logr(SEVERE, 70103, flavor.DataType.typeName)
 
     def _getMimeType(self):
         # Only first flavor will be used!
@@ -208,13 +159,12 @@ class CustomMessage(UserDict):
             return flavor.MimeType
 
     def _getAttachments(self, parameters, template):
-        mtd = '_getAttachments'
         attachments = []
-        self._logger.logprb(INFO, self._cls, mtd, 431)
+        self._logger.logr(INFO, 70301)
         for attachment in self._message.getAttachments():
             # Only first flavor will be used!
             for flavor in attachment.Data.getTransferDataFlavors():
-                self._logger.logprb(INFO, self._cls, mtd, 432, attachment.ReadableName, flavor.DataType.typeName)
+                self._logger.logr(INFO, 70302, attachment.ReadableName, flavor.DataType.typeName)
                 for typename in self._datatypes:
                     flavor.DataType = uno.getTypeByName(typename)
                     if attachment.Data.isDataFlavorSupported(flavor):
@@ -223,20 +173,20 @@ class CustomMessage(UserDict):
                             data = attachment.Data.getTransferData(flavor).encode()
                         else:
                             data = attachment.Data.getTransferData(flavor).value
-                        arguments = {'Data':         data,
-                                     'MimeType':     flavor.MimeType,
+                        arguments = {'Data':         data,             # noqa
+                                     'MimeType':     flavor.MimeType,  # noqa
                                      'ReadableName': attachment.ReadableName}
                         setParametersArguments(parameters, arguments)
                         setItemsIdentifier(items, arguments)
                         attachments.append(items)
-                        self._logger.logprb(INFO, self._cls, mtd, 433, attachment.ReadableName, flavor.DataType.typeName, flavor.MimeType)
+                        self._logger.logr(INFO, 70303, attachment.ReadableName, flavor.DataType.typeName, flavor.MimeType)
                         break
                 else:
                     continue
                 break
             else:
-                self._logger.logprb(SEVERE, self._cls, mtd, 434, attachment.ReadableName, flavor.DataType.typeName)
-        self._logger.logprb(INFO, self._cls, mtd, 435, len(attachments))
+                self._logger.logr(SEVERE, 70304, attachment.ReadableName, flavor.DataType.typeName)
+        self._logger.logr(INFO, 70305, len(attachments))
         return attachments
 
     def _getMessage(self):
@@ -253,4 +203,3 @@ class CustomMessage(UserDict):
                 template = parameter.getByName('Template')
                 break
         return parameters, template
-

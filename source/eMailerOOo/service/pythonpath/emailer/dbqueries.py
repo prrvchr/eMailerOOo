@@ -27,18 +27,18 @@
 ╚════════════════════════════════════════════════════════════════════════════════════╝
 """
 
-from com.sun.star.logging.LogLevel import INFO
 from com.sun.star.logging.LogLevel import SEVERE
 
-from .logger import getLogger
+from .logger.helper import getLogger
 
 from .configuration import g_errorlog
+
 g_basename = 'dbqueries'
 
 
-def getSqlQuery(ctx, name, format=None):
+def getSqlQuery(ctx, name, options=None):
 
-# DataBase creation Queries
+    # DataBase creation Queries
     # Create View Queries
     if name == 'getSpoolerViewCommand':
         c1 = 'R."JobId"'
@@ -57,33 +57,33 @@ def getSqlQuery(ctx, name, format=None):
         c14 = 'S."ThreadId"'
         c15 = 'S."Created" AS "Submit"'
         c16 = 'R."Modified" AS "Sending"'
-        c = (c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11,c12,c13,c14,c15,c16)
+        c = (c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16)
         f1 = '%(Catalog)s.%(Schema)s."Senders" AS S'
         f2 = 'INNER JOIN %(Catalog)s.%(Schema)s."Recipients" AS R ON R."BatchId" = S."BatchId"'
-        f = (f1,f2)
+        f = (f1, f2)
         p = (', '.join(c), ' '.join(f))
-        command = 'SELECT %s FROM %s;' % p
-        query = command % format
+        command = 'SELECT %s FROM %s' % p
+        query = command % options
 
 # Select Queries
     # Merger Composer Select Queries
     elif name == 'getQueryCommand':
-        query = 'SELECT %s.* FROM %s;' % format
+        query = 'SELECT %s.* FROM %s' % options
 
     # MailSpooler Select Queries
     elif name == 'getSpoolerJobs':
-        query = 'SELECT "JobId" FROM "Spooler" WHERE "State" = ? ORDER BY "JobId";'
+        query = 'SELECT "JobId" FROM "Spooler" WHERE "State" = ? ORDER BY "JobId"'
 
     elif name == 'getJobState':
-        query = 'SELECT "State" FROM "Recipients" WHERE "JobId" = ?;'
+        query = 'SELECT "State" FROM "Recipients" WHERE "JobId" = ?'
 
     elif name == 'getJobIds':
-        query = 'SELECT ARRAY_AGG("JobId") FROM "Recipients" WHERE "BatchId" = ?;'
+        query = 'SELECT ARRAY_AGG("JobId") FROM "Recipients" WHERE "BatchId" = ?'
 
 # Delete Procedure Queries
     # MailSpooler Delete Procedure Queries
     elif name == 'createDeleteJobs':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "DeleteJobs"(IN JOBIDS INTEGER ARRAY)
   SPECIFIC "DeleteJobs_1"
   MODIFIES SQL DATA
@@ -95,12 +95,12 @@ CREATE PROCEDURE "DeleteJobs"(IN JOBIDS INTEGER ARRAY)
     EXCEPT SELECT "BatchId" FROM "Recipients");
     DELETE FROM "Attachments" WHERE "BatchId" IN (SELECT "BatchId" FROM "Attachments"
     EXCEPT SELECT "BatchId" FROM "Recipients");
-  END;"""
+  END'''
 
 # Select Procedure Queries
     # MailSpooler Select Procedure Queries
     elif name == 'createUpdateSpooler':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "UpdateSpooler"(IN BATCHID INTEGER,
                                  IN JOBID INTEGER,
                                  IN RECIPIENT VARCHAR(320),
@@ -113,30 +113,30 @@ CREATE PROCEDURE "UpdateSpooler"(IN BATCHID INTEGER,
   BEGIN ATOMIC
     UPDATE "Senders" SET "ThreadId" = THREADID WHERE "BatchId" = BATCHID;
     UPDATE "Recipients" SET "State" = STATE, "Recipient" = RECIPIENT, "MessageId" = MESSAGEID, "ForeignId" = FOREIGNDID, "Modified" = DEFAULT WHERE "JobId" = JOBID;
-  END"""
+  END'''
 
     elif name == 'createUpdateJobState':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "UpdateJobState"(IN JOBID INTEGER,
                                   IN STATE INTEGER)
   SPECIFIC "UpdateJobState_1"
   MODIFIES SQL DATA
   BEGIN ATOMIC
     UPDATE "Recipients" SET "State" = STATE, "Modified" = DEFAULT WHERE "JobId" = JOBID;
-  END"""
+  END'''
 
     elif name == 'createUpdateJobsState':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "UpdateJobsState"(IN JOBIDS INTEGER ARRAY,
                                    IN STATE INTEGER)
   SPECIFIC "UpdateJobsState_1"
   MODIFIES SQL DATA
   BEGIN ATOMIC
     UPDATE "Recipients" SET "State" = STATE, "Modified" = DEFAULT WHERE "JobId" IN (UNNEST(JOBIDS));
-  END"""
+  END'''
 
     elif name == 'createGetAttachments':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "GetAttachments"(IN BATCHID INTEGER)
   SPECIFIC "GetAttachments_1"
   READS SQL DATA
@@ -147,12 +147,12 @@ CREATE PROCEDURE "GetAttachments"(IN BATCHID INTEGER)
       WHERE "BatchId" = BATCHID ORDER BY "Created"
       FOR READ ONLY;
     OPEN RSLT;
-  END;"""
+  END'''
 
 # Insert Procedure Queries
     # MailSpooler Insert Procedure Queries
     elif name == 'createAddJob':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "AddJob"(IN SENDER VARCHAR(320),
                           IN SUBJECT VARCHAR(78),
                           IN DOCUMENT VARCHAR(512),
@@ -179,11 +179,11 @@ CREATE PROCEDURE "AddJob"(IN SENDER VARCHAR(320),
       SET INDEX = INDEX + 1;
     END WHILE;
     SET BATCHID = ID;
-  END;"""
+  END'''
 
     # MailSpooler Insert Procedure Queries
     elif name == 'createAddMergeJob':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "AddMergeJob"(IN SENDER VARCHAR(320),
                                IN SUBJECT VARCHAR(78),
                                IN DOCUMENT VARCHAR(512),
@@ -229,10 +229,10 @@ CREATE PROCEDURE "AddMergeJob"(IN SENDER VARCHAR(320),
       SET INDEX = INDEX + 1;
     END WHILE;
     SET BATCHID = BATCH;
-  END;"""
+  END'''
 
     elif name == 'createResubmitJobs':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "ResubmitJobs"(IN JOBIDS INTEGER ARRAY,
                                 OUT IDS INTEGER ARRAY)
   SPECIFIC "ResubmitJobs_1"
@@ -266,10 +266,10 @@ CREATE PROCEDURE "ResubmitJobs"(IN JOBIDS INTEGER ARRAY,
       SET INDEX = INDEX + 1;
     END FOR FOR_EACH_BATCH;
     SET IDS = BATCHIDS;
-  END;"""
+  END'''
 
     elif name == 'createGetSendJobs':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "GetSendJobs"()
   SPECIFIC "GetSendJobs_1"
   READS SQL DATA
@@ -285,10 +285,10 @@ CREATE PROCEDURE "GetSendJobs"()
       ORDER BY B."Batch"
       FOR READ ONLY;
     OPEN RSLT;
-  END;"""
+  END'''
 
     elif name == 'createGetJobs':
-        query = """\
+        query = '''\
 CREATE PROCEDURE "GetJobs"(IN JOBIDS INTEGER ARRAY)
   SPECIFIC "GetJobs_1"
   READS SQL DATA
@@ -304,12 +304,11 @@ CREATE PROCEDURE "GetJobs"(IN JOBIDS INTEGER ARRAY)
       ORDER BY B."Batch"
       FOR READ ONLY;
     OPEN RSLT;
-  END;"""
-
+  END'''
 
     # Internal Function used in Procedure
     elif name == 'createGetBatchJobs':
-        query = """\
+        query = '''\
 CREATE FUNCTION "GetBatchJobs"(IN JOBIDS INTEGER ARRAY)
   RETURNS TABLE
     ("Batch" INTEGER, "Sender" VARCHAR(320), "Subject" VARCHAR(78), "Document" VARCHAR(512),
@@ -331,10 +330,10 @@ CREATE FUNCTION "GetBatchJobs"(IN JOBIDS INTEGER ARRAY)
        WHERE R."JobId" IN (UNNEST(JOBIDS))
        GROUP BY S."BatchId", S."Sender", S."Subject", S."Document", S."DataSource", S."Query", S."Table"
        ORDER BY S."BatchId");
-  END"""
+  END'''
 
     elif name == 'createGetBatchState':
-        query = """\
+        query = '''\
 CREATE FUNCTION "GetBatchState"(IN STATE INTEGER)
   RETURNS TABLE
     ("Batch" INTEGER, "Sender" VARCHAR(320), "Subject" VARCHAR(78), "Document" VARCHAR(512),
@@ -356,8 +355,7 @@ CREATE FUNCTION "GetBatchState"(IN STATE INTEGER)
        WHERE R."State" = STATE
        GROUP BY S."BatchId", S."Sender", S."Subject", S."Document", S."DataSource", S."Query", S."Table"
        ORDER BY S."BatchId");
-  END"""
-
+  END'''
 
 # Call Procedure Query
     elif name == 'getAttachments':
@@ -384,19 +382,18 @@ CREATE FUNCTION "GetBatchState"(IN STATE INTEGER)
 # ShutDown Queries
     # Normal ShutDown Queries
     elif name == 'shutdown':
-        query = 'SHUTDOWN;'
+        query = 'SHUTDOWN'
     # Compact ShutDown Queries
     elif name == 'shutdownCompact':
-        query = 'SHUTDOWN COMPACT;'
+        query = 'SHUTDOWN COMPACT'
 
 # Get prepareCommand Query
     elif name == 'prepareCommand':
-        query = 'SELECT * FROM "%s"' % format
+        query = 'SELECT * FROM "%s"' % options
 
 # Queries don't exist!!!
     else:
         logger = getLogger(ctx, g_errorlog, g_basename)
-        logger.logprb(SEVERE, g_basename, 'getSqlQuery', 101, name)
+        logger.logr(SEVERE, 10101, name)
         query = None
     return query
-

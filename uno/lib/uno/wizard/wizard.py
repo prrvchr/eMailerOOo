@@ -223,7 +223,7 @@ class Wizard(unohelper.Base,
         else:
             self._tryToClose()
 
-# AsyncJob pure Python methods
+# JobAsync pure Python methods
     def getLayout(self):
         return self._view.getLayout()
 
